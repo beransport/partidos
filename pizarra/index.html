@@ -76,6 +76,11 @@ textarea{width:100%;min-height:110px;font-size:14px;font-family:ui-monospace,Men
 .tok{position:absolute;transform:translate(-50%,-38%);transition:left .7s cubic-bezier(.5,0,.2,1),top .7s cubic-bezier(.5,0,.2,1);display:flex;flex-direction:column;align-items:center;z-index:4;background:none;border:0;padding:0;width:30%}
 .shirt{width:clamp(54px,15vw,76px);height:clamp(54px,15vw,76px);border-radius:50%;display:grid;place-items:center;font-family:"Barlow Condensed";font-weight:800;font-size:clamp(28px,8vw,40px);color:#fff;border:3px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.35);position:relative}
 .shirt.lt{color:#1b1b1b}
+.shirt.ph{background-color:#e9eef3!important;background-size:cover;background-position:center top;border-width:4px}
+.dor{position:absolute;right:-8px;bottom:-6px;min-width:26px;height:26px;padding:0 4px;border-radius:13px;border:2px solid #fff;display:grid;place-items:center;font-size:16px;line-height:1;color:#fff;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.dor.lt{color:#1b1b1b}
+.chip.ph{background-color:#e9eef3!important;background-size:cover;background-position:center top;border:2px solid}
+.phprev{width:140px;height:140px;border-radius:50%;background:#e9eef3 center top/cover;margin:0 auto 12px;border:4px solid var(--line)}
 .nm{margin-top:4px;background:rgba(15,42,68,.88);color:#fff;font-weight:700;font-size:clamp(12px,3.4vw,15px);padding:2px 8px;border-radius:7px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps{font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#fff;opacity:.95;margin-top:2px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .ball{position:absolute;right:-8px;top:-8px;width:26px;height:26px}
@@ -366,6 +371,12 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
     </details>
 
     <details>
+      <summary>Fotos de las jugadoras (solo en este móvil)</summary>
+      <p class="muted">Puedes poner una foto a cada jugadora con 📷, o cargar varias de golpe: el nombre del archivo tiene que ser el de la jugadora (por ejemplo <code>Elena Rodriguez.png</code>). Las fotos no salen de este móvil y no se incluyen al exportar.</p>
+      <div class="bar"><label class="btn" for="fotosIn">🖼️ Cargar varias fotos</label><input type="file" id="fotosIn" accept="image/png,image/jpeg,image/*" multiple hidden></div>
+    </details>
+
+    <details>
       <summary>Copia como texto</summary>
       <p class="muted">Si no puedes mandar el archivo, copia los datos como texto y pégalos en el otro móvil.</p>
       <div class="bar"><button class="btn" id="bExport">📋 Copiar como texto</button></div>
@@ -413,6 +424,23 @@ let ui = {tab:'pista', team:'', lineupId:null, off:0, filter:''};
 try{ Object.assign(ui, JSON.parse(localStorage.getItem(LSUI)||'{}')); }catch(e){}
 if(!S.players.length) ui.tab = 'jugadoras';
 function saveUI(){ try{ localStorage.setItem(LSUI, JSON.stringify(ui)); }catch(e){} }
+// Fotos: solo en este móvil, aparte de los datos (no se exportan)
+const LSF = 'cvcdo-salida-fotos';
+let FOTOS = {};
+try{ FOTOS = JSON.parse(localStorage.getItem(LSF)||'{}')||{}; }catch(e){ FOTOS = {}; }
+function saveFotos(){ try{ localStorage.setItem(LSF, JSON.stringify(FOTOS)); return true; }catch(e){ toast('No caben más fotos en este móvil'); return false; } }
+const foto = p => p && p.id && FOTOS[p.id];
+function procesarFoto(file){
+  return new Promise((ok,ko)=>{
+    const url = URL.createObjectURL(file); const im = new Image();
+    im.onload = ()=>{ const side = Math.min(im.width, im.height), sx = (im.width-side)/2, sy = Math.max(0,(im.height-side)*0.2);
+      const N = 180, c = document.createElement('canvas'); c.width=N; c.height=N;
+      c.getContext('2d').drawImage(im, sx, sy, side, side, 0, 0, N, N); URL.revokeObjectURL(url);
+      ok(c.toDataURL(/png/i.test(file.type)?'image/png':'image/jpeg', .85)); };
+    im.onerror = ()=>{ URL.revokeObjectURL(url); ko(); };
+    im.src = url;
+  });
+}
 
 const $ = id => document.getElementById(id);
 function setStatus(t){ $('status').textContent = t; }
@@ -438,6 +466,7 @@ const byNum = (a,b)=> (hasNum(a)?a.num:999)-(hasNum(b)?b.num:999) || a.name.loca
 function chip(p, size){
   const po = posOf(p&&p.pos);
   const t = !p ? '–' : (p.num==='L' ? 'L' : lbl(p));
+  if(foto(p)) return `<span class="chip ph" style="background-image:url(${foto(p)});border-color:${po.c};${size?`width:${size}px;height:${size}px`:''}" title="${esc(t)}"></span>`;
   return `<span class="chip ${po.lt?'lt':''}" style="background:${po.c};${t.length>2?'font-size:15px;':''}${size?`width:${size}px;height:${size}px`:''}">${esc(t)}</span>`;
 }
 function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),1800); }
@@ -532,7 +561,10 @@ function renderPista(){
     if(!el || !el.isConnected){ el = document.createElement('button'); el.className='tok'; court.appendChild(el); tokEls.set(p.id, el);
       const [x,y]=ZXY[z]; el.style.left=x+'%'; el.style.top=y+'%'; void el.offsetWidth; }
     const po = posOf(p.pos);
-    el.innerHTML = `<span class="shirt ${po.lt?'lt':''}" style="background:${po.c}">${esc(lbl(p))}${z===1&&serving?ballSvg():''}</span>`+
+    const ph = foto(p);
+    el.innerHTML = (ph
+      ? `<span class="shirt ph" style="background-image:url(${ph});border-color:${po.c}">${hasNum(p)?`<span class="dor ${po.lt?'lt':''}" style="background:${po.c}">${esc(p.num)}</span>`:''}${z===1&&serving?ballSvg():''}</span>`
+      : `<span class="shirt ${po.lt?'lt':''}" style="background:${po.c}">${esc(lbl(p))}${z===1&&serving?ballSvg():''}</span>`)+
       `<span class="nm">${esc(shortName(p.name))}</span><span class="ps">${esc(p.pos==='Sin definir'?'':p.pos||'')}</span>`;
     el.onclick = ()=>pickFor(z);
     el.setAttribute('aria-label', `Zona ${z}: ${numTxt(p)}${p.name}`);
@@ -655,18 +687,47 @@ function renderPlayers(){
   $('plistWrap').innerHTML = keys.map(k=>{
     const arr = groups[k].sort(byNum);
     const nums = {}; arr.forEach(p=>{ if(hasNum(p)) nums[p.num]=(nums[p.num]||0)+1; });
-    const row = p=>`<div class="prow">${chip(p)}<div class="who"><b>${esc(p.name)}</b><span class="muted">${esc(p.pos||'')+(hasNum(p)?'':' · sin dorsal')}</span>${hasNum(p)&&nums[p.num]>1?' <span class="warn">· dorsal repetido</span>':''}</div><button class="icon" data-ed="${p.id}" title="Editar">✎</button><button class="icon" data-del="${p.id}" title="Borrar">🗑</button></div>`;
+    const row = p=>`<div class="prow">${chip(p)}<div class="who"><b>${esc(p.name)}</b><span class="muted">${esc(p.pos||'')+(hasNum(p)?'':' · sin dorsal')}</span>${hasNum(p)&&nums[p.num]>1?' <span class="warn">· dorsal repetido</span>':''}</div><button class="icon" data-ph="${p.id}" title="Foto">📷</button><button class="icon" data-ed="${p.id}" title="Editar">✎</button><button class="icon" data-del="${p.id}" title="Borrar">🗑</button></div>`;
     return `<div class="team"><h4>${k?esc(k):'Sin equipo'} <span class="n">${arr.length} jugadoras</span></h4><div class="plist">`+arr.map(row).join('')+`</div></div>`;
   }).join('');
   $('plistWrap').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>startEdit(b.dataset.ed));
+  $('plistWrap').querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>fotoDlg(b.dataset.ph));
   $('plistWrap').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
     const p=P(b.dataset.del); confirmDlg('Borrar jugadora',`¿Borrar a <b>${esc(p.name)}</b>? También se quitará de las alineaciones.`,'Borrar',()=>{
-      S.players = S.players.filter(x=>x!==p);
+      S.players = S.players.filter(x=>x!==p); if(FOTOS[p.id]){ delete FOTOS[p.id]; saveFotos(); }
       S.lineups.forEach(L=>{ for(let k=1;k<=6;k++) if(L.zones[k]===p.id) L.zones[k]=null; if(L.libero===p.id) L.libero=null; });
       persist(); renderPlayers();
     });
   });
 }
+function fotoDlg(id){
+  const p = P(id); if(!p) return;
+  openDlg(p.name, `<div class="phprev" id="phPrev" style="${foto(p)?`background-image:url(${foto(p)})`:''}"></div>
+    <p class="muted" style="text-align:center;margin:0">La foto se guarda solo en este móvil y no se incluye al exportar.</p>
+    <input type="file" id="phIn" accept="image/png,image/jpeg,image/*" hidden>`,
+    `${foto(p)?'<button class="btn danger" id="phDel">Quitar foto</button>':''}<button class="btn" id="phClose">Cerrar</button><button class="btn pri" id="phPick">${foto(p)?'Cambiar foto':'Elegir foto'}</button>`);
+  $('phClose').onclick = closeDlg;
+  $('phPick').onclick = ()=>$('phIn').click();
+  if($('phDel')) $('phDel').onclick = ()=>{ delete FOTOS[p.id]; saveFotos(); closeDlg(); renderPlayers(); toast('Foto quitada'); };
+  $('phIn').onchange = e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return;
+    procesarFoto(f).then(u=>{ FOTOS[p.id]=u; if(saveFotos()){ closeDlg(); renderPlayers(); toast('Foto guardada'); } else delete FOTOS[p.id]; }).catch(()=>toast('No se pudo leer la imagen')); };
+}
+const normN = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ ]+/g,' ').replace(/\s+/g,' ').trim();
+$('fotosIn').onchange = async e=>{
+  const files = [...(e.target.files||[])]; e.target.value=''; if(!files.length) return;
+  let ok=0; const miss=[];
+  for(const f of files){
+    const base = normN(f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' '));
+    const words = base.split(' ').filter(Boolean);
+    let cands = S.players.filter(p=>normN(p.name)===base);
+    if(!cands.length) cands = S.players.filter(p=>{ const n=' '+normN(p.name)+' '; return words.length && words.every(w=>n.includes(' '+w+' ')); });
+    if(cands.length!==1){ miss.push(f.name); continue; }
+    try{ FOTOS[cands[0].id] = await procesarFoto(f); ok++; }catch(err){ miss.push(f.name); }
+  }
+  saveFotos(); renderPlayers();
+  if(miss.length) openDlg('Fotos cargadas', `<p><b>${ok}</b> fotos asignadas.</p><p class="muted">No he sabido a quién corresponden estas (usa 📷 en cada jugadora):</p><p>${miss.map(esc).join('<br>')}</p>`, `<button class="btn pri" id="fmOk">Vale</button>`), $('fmOk').onclick=closeDlg;
+  else toast(ok+' fotos asignadas');
+};
 function startEdit(id){
   const p = P(id); if(!p) return; editing = id;
   $('fName').value=p.name; $('fNum').value=hasNum(p)?p.num:''; $('fPos').value=posOf(p.pos).k; $('fTeam').value=p.team||'';
