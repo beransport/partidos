@@ -1,5 +1,5 @@
 // Salida al campo · funciona sin conexión una vez abierta
-const C = 'salida-v3';
+const C = 'salida-v4';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS)));

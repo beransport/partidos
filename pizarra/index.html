@@ -45,7 +45,13 @@ textarea{width:100%;min-height:110px;font-size:14px;font-family:ui-monospace,Men
 .btn.ghost{background:transparent}
 .btn.danger{color:#c62828}
 .btn:disabled{opacity:.45;cursor:default}
-.layout{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:18px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,560px);gap:18px;align-items:start}
+.orden{margin-top:10px;background:var(--navy);color:#fff;border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.orden .ol{width:100%;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;opacity:.8}
+.orden .on{display:flex;gap:4px;flex-wrap:nowrap;justify-content:space-between;width:100%;font-family:"Barlow Condensed";font-weight:800;font-size:26px;line-height:1}
+.orden .on span{display:inline-flex;flex-direction:column;align-items:center;min-width:34px}
+.orden .on small{font-family:Barlow;font-weight:600;font-size:10px;opacity:.7;margin-top:2px}
+.orden .sep{opacity:.45}
 @media (max-width:860px){.layout{grid-template-columns:1fr}}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
 .card h3{margin:0 0 10px;font-family:"Barlow Condensed";font-size:19px;letter-spacing:.3px;text-transform:uppercase}
@@ -250,6 +256,9 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 
         <div class="bench" id="bench"><div class="bh">Banquillo <span class="muted" style="font-family:Barlow;font-weight:500;text-transform:none;font-size:12px">arrástrala a una zona para cambiar · o arrastra una de la pista aquí</span></div><div class="bz" id="benchZ"></div></div>
 
+        <div class="orden" id="orden"></div>
+        <div class="libbox" id="libBox"></div>
+
         <div class="rotbox">
           <div class="rbadge" id="rBadge">R–</div>
           <div class="rinfo" id="rInfo"></div>
@@ -264,13 +273,6 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
         <div class="legend" id="legend"></div>
       </div>
 
-      <div class="card">
-        <h3>Hoja de rotación (salida)</h3>
-        <p class="muted" style="margin:-4px 0 10px">El orden que se entrega a la anotadora: I saca primero.</p>
-        <ul class="sheet" id="sheet"></ul>
-        <div class="libbox" id="libBox"></div>
-        <p class="muted" style="margin-top:12px">Toca una zona de la pista para colocar a una jugadora. Si la jugadora ya está en otra zona, se mueve.</p>
-      </div>
     </div>
   </section>
 
@@ -589,10 +591,10 @@ function renderPista(){
   $('rInfo').innerHTML = `${step}<br>${sz?`Colocadora en zona ${sz}`:(NN===4?'Rombo de 4 jugadoras':NN===3?'Triángulo de 3 jugadoras':'Marca a una jugadora como <b>Colocadora</b> para ver la R')}<br>${serving?'Saca':'En zona 1 (sacará al rotar)'}: <b>${srv?esc(numTxt(srv)+srv.name):'—'}</b>`;
   $('segServe').querySelectorAll('button').forEach(b=>b.classList.toggle('on', (b.dataset.v==='1')===serving));
 
-  $('sheet').innerHTML = [1,2,3,4,5,6].slice(0,NN).map(z=>{
+  $('orden').innerHTML = `<span class="ol">Orden de salida</span><span class="on">` + [1,2,3,4,5,6].slice(0,NN).map((z,ix)=>{
     const p = P(L.zones[z]);
-    return `<li><span class="roman">${ROMAN[z]}</span>${chip(p)}<div style="flex:1;min-width:0"><b>${p?esc(p.name):'<span class="muted">Sin asignar</span>'}</b>${p?`<div class="muted">${esc(p.pos||'')}</div>`:''}</div><span class="muted">Z${z}</span></li>`;
-  }).join('');
+    return (ix?'<span class="sep">·</span>':'') + `<span>${p?esc(hasNum(p)?p.num:initials(p.name)):'–'}<small>Z${z}</small></span>`;
+  }).join('') + `</span>`;
   const lib = P(L.libero);
   $('libBox').innerHTML = `${chip(lib||{pos:'Líbero',num:'L'})}<div style="flex:1"><b>Líbero</b><div class="muted">${lib?esc(numTxt(lib)+lib.name):'Sin líbero'}</div></div><button class="btn" id="bLib">${lib?'Cambiar':'Elegir'}</button>`;
   $('bLib').onclick = ()=>pickFor('L');
