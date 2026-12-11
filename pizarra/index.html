@@ -87,6 +87,13 @@ textarea{width:100%;min-height:110px;font-size:14px;font-family:ui-monospace,Men
 .behind{color:rgba(255,255,255,.85);text-align:center;font-size:12px;font-weight:600;letter-spacing:1.5px;margin:8px 0 26px;text-transform:uppercase}
 .fsbtn{position:absolute;right:8px;bottom:6px;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:4px 8px;font-size:13px}
 .arena:fullscreen .fsbtn{bottom:12px;right:12px}
+.tok{touch-action:none}
+.bench{margin-top:10px;background:#fff;border:2px dashed var(--line);border-radius:14px;padding:8px 10px 10px}
+.bench .bh{display:flex;align-items:baseline;gap:8px;margin-bottom:6px;font-family:"Barlow Condensed";font-weight:800;font-size:17px;text-transform:uppercase}
+.bench .bz{display:flex;flex-wrap:wrap;gap:6px;min-height:36px}
+.bench.over{border-color:var(--acc);background:#fff7f1}
+.court.over{outline:4px solid #ffd54a;outline-offset:-4px}
+.tok.tgt .shirt{box-shadow:0 0 0 5px #ffd54a,0 4px 10px rgba(0,0,0,.35)}
 
 .rotbox{display:flex;align-items:center;gap:12px;margin:12px 0 4px;flex-wrap:wrap}
 .rbadge{font-family:"Barlow Condensed";font-weight:800;font-size:40px;line-height:1;background:var(--navy);color:#fff;border-radius:12px;padding:6px 14px;min-width:84px;text-align:center}
@@ -240,6 +247,8 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
           <div class="behind">▼ línea de fondo · zona de saque ▼</div>
           <button class="fsbtn" id="bFull">⛶ Pantalla completa</button>
         </div>
+
+        <div class="bench" id="bench"><div class="bh">Banquillo <span class="muted" style="font-family:Barlow;font-weight:500;text-transform:none;font-size:12px">arrástrala a una zona para cambiar · o arrastra una de la pista aquí</span></div><div class="bz" id="benchZ"></div></div>
 
         <div class="rotbox">
           <div class="rbadge" id="rBadge">R–</div>
@@ -566,7 +575,7 @@ function renderPista(){
       ? `<span class="shirt ph" style="background-image:url(${ph});border-color:${po.c}">${hasNum(p)?`<span class="dor ${po.lt?'lt':''}" style="background:${po.c}">${esc(p.num)}</span>`:''}${z===1&&serving?ballSvg():''}</span>`
       : `<span class="shirt ${po.lt?'lt':''}" style="background:${po.c}">${esc(lbl(p))}${z===1&&serving?ballSvg():''}</span>`)+
       `<span class="nm">${esc(shortName(p.name))}</span><span class="ps">${esc(p.pos==='Sin definir'?'':p.pos||'')}</span>`;
-    el.onclick = ()=>pickFor(z);
+    el.onclick = ()=>pickFor(z); el.dataset.z = z; el.dataset.id = p.id;
     el.setAttribute('aria-label', `Zona ${z}: ${numTxt(p)}${p.name}`);
     const [x,y]=ZXY[z]; el.style.left=x+'%'; el.style.top=y+'%';
   }
@@ -587,6 +596,11 @@ function renderPista(){
   const lib = P(L.libero);
   $('libBox').innerHTML = `${chip(lib||{pos:'Líbero',num:'L'})}<div style="flex:1"><b>Líbero</b><div class="muted">${lib?esc(numTxt(lib)+lib.name):'Sin líbero'}</div></div><button class="btn" id="bLib">${lib?'Cambiar':'Elegir'}</button>`;
   $('bLib').onclick = ()=>pickFor('L');
+  // banquillo: jugadoras del equipo que no están en pista ni de líbero
+  const onCourt = new Set(Object.values(d).filter(Boolean).concat(L.libero?[L.libero]:[]));
+  const reserves = S.players.filter(p=>!isStaff(p) && (!L.team || p.team===L.team) && !onCourt.has(p.id)).sort(byNum);
+  $('benchZ').innerHTML = reserves.length ? reserves.map(p=>`<div class="pc bc" data-id="${p.id}">${chip(p)}<span class="pn">${esc(shortName(p.name))}</span></div>`).join('')
+    : `<span class="muted">No hay reservas${L.team?' en '+esc(L.team):''}.</span>`;
 
   $('legend').innerHTML = POS.filter(p=>p.k!=='Sin definir').map(p=>`<span><i style="background:${p.c}"></i>${p.k}</span>`).join('');
 }
@@ -664,6 +678,63 @@ $('bFull').onclick = ()=>{
     else { const r = a.requestFullscreen ? a.requestFullscreen() : (a.webkitRequestFullscreen && a.webkitRequestFullscreen()); if(r && r.catch) r.catch(()=>toast('Pantalla completa no disponible aquí')); }
   }catch(e){ toast('Pantalla completa no disponible aquí'); }
 };
+
+// ---------- cambios rápidos: arrastrar entre banquillo y pista ----------
+let pd = null;
+function zoneAt(x,y){
+  const c = $('court').getBoundingClientRect();
+  if(x<c.left||x>c.right||y<c.top||y>c.bottom) return null;
+  const px=(x-c.left)/c.width*100, py=(y-c.top)/c.height*100; let best=null, bd=1e9;
+  for(let z=1;z<=NN;z++){ const [zx,zy]=ZXY[z]; const dd=(zx-px)**2+(zy-py)**2; if(dd<bd){bd=dd;best=z;} }
+  return best;
+}
+function overBench(x,y){ const b=$('bench').getBoundingClientRect(); return x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom; }
+function clearPd(){ $('court').classList.remove('over'); $('bench').classList.remove('over'); document.querySelectorAll('.tok.tgt').forEach(t=>t.classList.remove('tgt')); }
+$('v-pista').addEventListener('pointerdown', e=>{
+  if(e.button>0) return;
+  const bc = e.target.closest('.bc'), tk = e.target.closest('.tok');
+  if(!bc && !tk) return;
+  pd = {id:(bc||tk).dataset.id, from: tk ? +tk.dataset.z : 0, el:(bc||tk), x0:e.clientX, y0:e.clientY, moved:false, ghost:null};
+});
+document.addEventListener('pointermove', e=>{
+  if(!pd) return;
+  if(!pd.moved){
+    if(Math.hypot(e.clientX-pd.x0, e.clientY-pd.y0) < 8) return;
+    pd.moved = true; const p=P(pd.id);
+    const g=document.createElement('div'); g.className='pc ghost'; g.innerHTML=`${chip(p)}<span class="pn">${esc(shortName(p.name))}</span>`; document.body.appendChild(g); pd.ghost=g;
+    pd.el.style.opacity='.35';
+  }
+  e.preventDefault();
+  pd.ghost.style.left=e.clientX+'px'; pd.ghost.style.top=e.clientY+'px';
+  clearPd();
+  const z = zoneAt(e.clientX,e.clientY);
+  if(z){ $('court').classList.add('over'); const t=[...document.querySelectorAll('#court .tok')].find(t=>+t.dataset.z===z); if(t && t!==pd.el) t.classList.add('tgt'); }
+  else if(pd.from && overBench(e.clientX,e.clientY)) $('bench').classList.add('over');
+}, {passive:false});
+function endPd(e, cancel){
+  if(!pd) return; const d=pd; pd=null; clearPd();
+  if(d.ghost) d.ghost.remove(); d.el.style.opacity='';
+  if(cancel || !d.moved){ if(!cancel && !d.moved && !d.from) benchTap(d.id); return; }
+  const L = curLineup(); if(!L) return;
+  const z = zoneAt(e.clientX,e.clientY);
+  if(z){
+    const sz = srcZone(z, ui.off);
+    if(d.from){ if(z===d.from) return; const sf = srcZone(d.from, ui.off); const t=L.zones[sz]; L.zones[sz]=L.zones[sf]; L.zones[sf]=t||null; }
+    else { if(L.libero===d.id) L.libero=null; L.zones[sz] = d.id; }
+    persist(); renderPista(); return;
+  }
+  if(d.from && overBench(e.clientX,e.clientY)){ L.zones[srcZone(d.from, ui.off)] = null; persist(); renderPista(); }
+}
+document.addEventListener('pointerup', e=>endPd(e,false));
+document.addEventListener('pointercancel', e=>endPd(e,true));
+function benchTap(id){
+  const L=curLineup(); const p=P(id); if(!L||!p) return; const d=shown(L);
+  openDlg(`¿Por quién entra ${shortName(p.name)}?`, [1,2,3,4,5,6].slice(0,NN).map(z=>{ const q=P(d[z]);
+    return `<button class="pick" data-z="${z}">${q?chip(q):'<span class="chip" style="background:#c5ced8">+</span>'}<span><b>Zona ${z}</b><div class="muted">${q?esc(q.name):'Vacía'}</div></span></button>`; }).join(''),
+    `<button class="btn" id="bzClose">Cancelar</button>`);
+  $('bzClose').onclick=closeDlg;
+  $('dBody').querySelectorAll('.pick').forEach(b=>b.onclick=()=>assign(L, srcZone(+b.dataset.z, ui.off), id));
+}
 
 // ================= JUGADORAS =================
 let editing = null;
