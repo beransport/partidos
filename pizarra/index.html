@@ -228,7 +228,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 <header>
   <div class="hrow">
     <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><path d="M12 2c3 3 4 7 3 11M3 9c4-1 9 0 13 4M5 19c2-4 6-7 12-7"></path></svg></div>
-    <h1>Salida al campo<small>CV Cangas de Onís · versión 6</small></h1>
+    <h1>Salida al campo<small>CV Cangas de Onís · versión 7</small></h1>
     <span class="status" id="status">Cargando…</span>
   </div>
   <nav class="tabs">
@@ -1230,12 +1230,13 @@ function renderTJ(){
   if(!roster.length){ box.innerHTML = '<p class="muted">Este equipo no tiene jugadoras.</p>'; return; }
   const present = roster.filter(p=>!cfg.absent.includes(p.id));
   let h = `<div class="tjrow"><label class="muted">Sets del partido</label><select data-tj="sets">${[1,2,3,4,5].map(n=>`<option ${n===cfg.sets?'selected':''}>${n}</option>`).join('')}</select>
-    <div class="seg" id="tjMode"><button data-v="igual" class="${cfg.mode==='igual'?'on':''}">Repartir igual</button><button data-v="mejores" class="${cfg.mode==='mejores'?'on':''}">Jugar con las mejores</button></div></div>`;
+    <div class="seg" id="tjMode"><button data-v="igual" class="${cfg.mode==='igual'?'on':''}">Repartir igual</button><button data-v="mejores" class="${cfg.mode==='mejores'?'on':''}">Con las mejores</button><button data-v="directo" class="${cfg.mode==='directo'?'on':''}">En directo</button></div></div>`;
   if(cfg.mode==='mejores') h += `<div class="tjrow"><label class="muted">Las de menos nivel</label><select data-tj="weak"><option value="0" ${!cfg.weak?'selected':''}>repartidas entre los sets</option>${Array.from({length:cfg.sets},(_,i)=>`<option value="${i+1}" ${cfg.weak===i+1?'selected':''}>juntas en el set ${i+1}</option>`).join('')}</select></div>`;
   h += `<p class="muted" style="margin:0 0 6px">Convocadas: ${present.length} de ${roster.length} · ${N} en pista por set · toca a una para quitarla o ponerla</p>`;
   h += `<div class="tjps">${roster.map(p=>`<button class="tjp ${cfg.absent.includes(p.id)?'off':''}" data-tg="${p.id}">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'} · ${seasonSets(p.id)} set${seasonSets(p.id)===1?'':'s'}</small></span></button>`).join('')}</div>`;
   const noLv = present.filter(p=>!p.lvl).length;
-  if(noLv && cfg.mode==='mejores') h += `<div class="warnbox">${noLv} convocada${noLv>1?'s':''} sin nivel: cuentan como 5. Ponles nota en la pestaña Jugadoras.</div>`;
+  if(noLv && cfg.mode!=='igual') h += `<div class="warnbox">${noLv} convocada${noLv>1?'s':''} sin nivel: cuentan como 5. Ponles nota en la pestaña Jugadoras.</div>`;
+  if(cfg.mode==='directo'){ box.innerHTML = h + liveHtml(team, cfg, present, N) + histHtml(team); return; }
   const r = planSets(present, cfg.sets, N, cfg.mode, cfg.weak||0);
   if(r.err){ TJ_LAST = null; box.innerHTML = h + `<div class="warnbox">${r.err}</div>` + histHtml(team); return; }
   h += r.sets.map((ids,i)=>{ const avg = ids.reduce((a,id)=>a+lvOf(P(id)),0)/ids.length;
@@ -1247,11 +1248,90 @@ function renderTJ(){
   box.innerHTML = h;
   TJ_LAST = {team, N, sets:r.sets};
 }
+
+// ---------- partido en directo: decidir cada set según cómo va el marcador ----------
+function liveState(cfg){
+  const lv = cfg.live = cfg.live || {sets:[]};
+  const W = lv.sets.filter(x=>x.res==='W').length, Lo = lv.sets.filter(x=>x.res==='L').length;
+  const need = Math.ceil(cfg.sets/2), fmt = cfg.fmt||'mejor';
+  const done = fmt==='todos' ? lv.sets.filter(x=>x.res).length >= cfg.sets : (W>=need || Lo>=need);
+  const g = fmt==='todos' ? cfg.sets - lv.sets.length : Math.min(need-W, need-Lo);
+  return {lv, W, Lo, need, done, g, fmt};
+}
+function nextSet(present, N, g, cfg, lv){
+  const played = new Set(lv.sets.flatMap(x=>x.ids));
+  const cnt = id => lv.sets.filter(x=>x.ids.includes(id)).length;
+  const pending = present.filter(p=>!played.has(p.id));
+  if(present.length < N) return {err:`Hacen falta al menos ${N} convocadas.`};
+  if(pending.length > N*g) return {err:`Quedan ${pending.length} sin jugar y solo hay ${g} set${g>1?'s':''} asegurado${g>1?'s':''} (el partido podría acabar antes): no da para que jueguen todas. Convoca a menos o elige «Se juegan todos los sets».`};
+  const forced = Math.max(0, pending.length - N*(g-1));
+  const fp = [...pending].sort((a,b)=>lvOf(b)-lvOf(a)).slice(0, forced);
+  const rest = present.filter(p=>!fp.includes(p)).sort((a,b)=> cfg.free==='minutos' ? (cnt(a.id)-cnt(b.id) || lvOf(b)-lvOf(a)) : (lvOf(b)-lvOf(a) || cnt(a.id)-cnt(b.id)));
+  const ids = fp.concat(rest.slice(0, N-forced)).map(p=>p.id).sort((a,b)=>lvOf(P(b))-lvOf(P(a)));
+  return {ids, forced, pending: pending.length};
+}
+function setCard(title, ids, extra, right){
+  const avg = ids.reduce((a,id)=>a+lvOf(P(id)),0)/Math.max(1,ids.length);
+  return `<div class="tjset"><div class="sh"><b>${title}</b><span class="lvbar"><i style="width:${avg/9*100}%"></i></span><span class="muted">nivel ${avg.toFixed(1)}</span><span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${right||''}</span></div><div class="ids">${ids.map(id=>{ const p=P(id); return p?`<span class="tjp">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'}</small></span></span>`:''; }).join('')}</div>${extra||''}</div>`;
+}
+let LIVE_NEXT = null;
+function liveHtml(team, cfg, present, N){
+  const st = liveState(cfg), lv = st.lv;
+  const sb = 'padding:6px 10px;font-size:13px';
+  let h = `<div class="tjrow"><label class="muted">Formato</label><select data-tj="fmt"><option value="mejor" ${st.fmt==='mejor'?'selected':''}>Al mejor de ${cfg.sets} (gana quien llega a ${st.need})</option><option value="todos" ${st.fmt==='todos'?'selected':''}>Se juegan los ${cfg.sets} sets</option></select></div>`;
+  h += `<div class="tjrow"><label class="muted">Plazas libres</label><div class="seg" id="tjFree"><button data-v="mejores" class="${cfg.free!=='minutos'?'on':''}">Con las mejores</button><button data-v="minutos" class="${cfg.free==='minutos'?'on':''}">Dar minutos</button></div></div>`;
+  h += `<div class="warnbox" style="background:#eef6ff;border-color:#b6d4f5">Marcador: <b>${st.W} – ${st.Lo}</b>${st.done?' · partido terminado':''}. Las que aún no han jugado entran a tiempo antes de que el partido pueda acabar; el resto de plazas, según elijas arriba.</div>`;
+  lv.sets.forEach((x,i)=>{
+    const res = x.res==='W' ? '<span class="best" style="font-size:13px;padding:2px 8px">✓ Ganado</span>' : x.res==='L' ? '<span class="best" style="background:#c62828;font-size:13px;padding:2px 8px">✗ Perdido</span>' : '';
+    const btns = x.res ? `${res}<button class="btn" data-res="${i}:" style="${sb}">Cambiar</button>`
+      : `<button class="btn" data-res="${i}:W" style="${sb};color:#16a05a">Ganado</button><button class="btn" data-res="${i}:L" style="${sb};color:#c62828">Perdido</button>`;
+    h += setCard(`Set ${i+1}`, x.ids, '', `<button class="btn" data-vl="${i}" style="${sb}">Ver en pista</button>${btns}`);
+  });
+  LIVE_NEXT = null;
+  const waiting = lv.sets.length && !lv.sets[lv.sets.length-1].res;
+  if(st.done){
+    h += `<p><b>Partido terminado ${st.W} – ${st.Lo}.</b></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-regl="1">✅ Registrar partido</button><button class="btn" data-reset="1">Empezar otro</button></div>`;
+  } else if(waiting){
+    h += `<p class="muted">Marca si el set ${lv.sets.length} se ha ganado o perdido para ver el siguiente.</p><button class="btn" data-reset="1" style="${sb}">Reiniciar partido</button>`;
+  } else {
+    const nx = nextSet(present, N, st.g, cfg, lv);
+    if(nx.err) h += `<div class="warnbox">${nx.err}</div>`;
+    else {
+      LIVE_NEXT = nx.ids;
+      const why = nx.pending ? `Faltan ${nx.pending} por jugar${nx.forced?`; ${nx.forced} tienen que jugar este set sí o sí`:''}.` : 'Ya han jugado todas: sale el mejor equipo posible.';
+      h += setCard(`Propuesta set ${lv.sets.length+1}`, nx.ids, `<p class="muted" style="margin:6px 0 0">${why}</p>`, `<button class="btn" data-vl="next" style="${sb}">Ver en pista</button><button class="btn pri" data-play="1" style="${sb}">▶ Jugar este set</button>`);
+    }
+    if(lv.sets.length) h += `<button class="btn" data-reset="1" style="${sb};margin-top:4px">Reiniciar partido</button>`;
+  }
+  return h;
+}
+function verEnPista(team, N, ids, name){
+  let L = S.lineups.find(l=>l.team===team && l.name===name);
+  if(!L){ L = {id:uid(), name, team, format:N, zones:{}, libero:null, serve:true}; S.lineups.push(L); }
+  for(let z=1;z<=6;z++) L.zones[z] = null;
+  ids.forEach((id,k)=>L.zones[k+1]=id); L.format = N;
+  ui.lineupId = L.id; ui.off = 0; persist(); renderPista(); window.scrollTo({top:0,behavior:'smooth'}); toast(name+' en la pista');
+}
+$('tjBody').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  const team = ui.team, cfg = S.tj[team]; if(!cfg || cfg.mode!=='directo') return;
+  const st = liveState(cfg), lv = st.lv, N = defFormat(team);
+  if(b.closest('#tjFree')){ cfg.free = b.dataset.v; }
+  else if(b.dataset.res){ const [i,r] = b.dataset.res.split(':'); lv.sets[+i].res = r || null; if(r===''||!r){ lv.sets = lv.sets.slice(0, +i+1); } }
+  else if(b.dataset.play && LIVE_NEXT){ lv.sets.push({ids:LIVE_NEXT.slice(), res:null}); }
+  else if(b.dataset.vl!==undefined){ const ids = b.dataset.vl==='next' ? LIVE_NEXT : lv.sets[+b.dataset.vl].ids; if(ids) verEnPista(team, N, ids, `${team} · Set ${b.dataset.vl==='next'?lv.sets.length+1:+b.dataset.vl+1}`); return; }
+  else if(b.dataset.reset){ confirmDlg('Reiniciar partido','Se borran los sets de este partido en directo (no los partidos registrados).','Reiniciar',()=>{ cfg.live={sets:[]}; persist(); renderTJ(); }); return; }
+  else if(b.dataset.regl){ const sets = lv.sets.map(x=>x.ids.slice()); const marc = `${st.W}-${st.Lo}`;
+    askText('Registrar partido','Rival o nombre del partido','', v=>{ S.matches.push({id:uid(), team, name:`${v} (${marc})`, date:new Date().toLocaleDateString('es-ES'), sets}); cfg.live={sets:[]}; persist(); renderTJ(); toast('Partido registrado'); }); return; }
+  else return;
+  persist(); renderTJ();
+});
 $('tjBody').addEventListener('change', e=>{
   const t = e.target, k = t.dataset.tj; if(!k) return;
   const cfg = S.tj[ui.team]; if(!cfg) return;
   if(k==='sets'){ cfg.sets = +t.value; if(cfg.weak>cfg.sets) cfg.weak = 0; }
   if(k==='weak') cfg.weak = +t.value;
+  if(k==='fmt') cfg.fmt = t.value;
   persist(); renderTJ();
 });
 $('tjBody').addEventListener('click', e=>{
