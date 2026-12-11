@@ -228,7 +228,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 <header>
   <div class="hrow">
     <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><path d="M12 2c3 3 4 7 3 11M3 9c4-1 9 0 13 4M5 19c2-4 6-7 12-7"></path></svg></div>
-    <h1>Salida al campo<small>CV Cangas de Onís · versión 7</small></h1>
+    <h1>Salida al campo<small>CV Cangas de Onís · versión 8</small></h1>
     <span class="status" id="status">Cargando…</span>
   </div>
   <nav class="tabs">
@@ -1217,7 +1217,7 @@ function planSets(present, sets, N, mode, weak){
 }
 function histHtml(team){
   const ms = S.matches.filter(m=>m.team===team);
-  if(!ms.length) return '<p class="muted" style="margin-top:10px">Cuando registres partidos, «Repartir igual» tendrá en cuenta los sets que lleva cada niña en la temporada.</p>';
+  if(!ms.length) return '<p class="muted" style="margin-top:10px">Cuando registres partidos, «Que jueguen todas» tendrá en cuenta los sets que lleva cada niña en la temporada.</p>';
   return `<details style="margin-top:12px"><summary>Partidos registrados (${ms.length})</summary>${ms.slice().reverse().map(m=>`<div class="prow" style="margin-bottom:6px"><div class="who"><b>${esc(m.name)}</b><span class="muted">${esc(m.date)} · ${m.sets.length} sets</span></div><button class="icon" data-delm="${m.id}" title="Borrar">🗑</button></div>`).join('')}</details>`;
 }
 function renderTJ(){
@@ -1225,12 +1225,13 @@ function renderTJ(){
   $('tjTeam').textContent = team || '';
   if(!team){ box.innerHTML = '<p class="muted">Elige un equipo arriba para planificar quién juega cada set.</p>'; return; }
   const cfg = S.tj[team] = S.tj[team] || {sets:3, mode:'igual', weak:0, absent:[]};
+  if(cfg.mode==='mejores') cfg.mode = 'directo';
   const N = defFormat(team);
   const roster = S.players.filter(p=>p.team===team).sort(byNum);
   if(!roster.length){ box.innerHTML = '<p class="muted">Este equipo no tiene jugadoras.</p>'; return; }
   const present = roster.filter(p=>!cfg.absent.includes(p.id));
   let h = `<div class="tjrow"><label class="muted">Sets del partido</label><select data-tj="sets">${[1,2,3,4,5].map(n=>`<option ${n===cfg.sets?'selected':''}>${n}</option>`).join('')}</select>
-    <div class="seg" id="tjMode"><button data-v="igual" class="${cfg.mode==='igual'?'on':''}">Repartir igual</button><button data-v="mejores" class="${cfg.mode==='mejores'?'on':''}">Con las mejores</button><button data-v="directo" class="${cfg.mode==='directo'?'on':''}">En directo</button></div></div>`;
+    <div class="seg" id="tjMode"><button data-v="igual" class="${cfg.mode==='igual'?'on':''}">Que jueguen todas</button><button data-v="directo" class="${cfg.mode==='directo'?'on':''}">A ganar</button></div></div>`;
   if(cfg.mode==='mejores') h += `<div class="tjrow"><label class="muted">Las de menos nivel</label><select data-tj="weak"><option value="0" ${!cfg.weak?'selected':''}>repartidas entre los sets</option>${Array.from({length:cfg.sets},(_,i)=>`<option value="${i+1}" ${cfg.weak===i+1?'selected':''}>juntas en el set ${i+1}</option>`).join('')}</select></div>`;
   h += `<p class="muted" style="margin:0 0 6px">Convocadas: ${present.length} de ${roster.length} · ${N} en pista por set · toca a una para quitarla o ponerla</p>`;
   h += `<div class="tjps">${roster.map(p=>`<button class="tjp ${cfg.absent.includes(p.id)?'off':''}" data-tg="${p.id}">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'} · ${seasonSets(p.id)} set${seasonSets(p.id)===1?'':'s'}</small></span></button>`).join('')}</div>`;
