@@ -123,7 +123,7 @@ textarea{width:100%;min-height:110px;font-size:14px;font-family:ui-monospace,Men
 .empty{padding:22px;text-align:center;color:var(--mute);background:#fff;border:1px dashed var(--line);border-radius:14px;margin-bottom:12px}
 
 /* ---------- Jugadoras ---------- */
-.form{display:grid;grid-template-columns:2fr 80px 1.2fr 1.2fr auto;gap:8px;align-items:end}
+.form{display:grid;grid-template-columns:2fr 70px 1.2fr 70px 1.2fr auto;gap:8px;align-items:end}
 .form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.4px}
 [hidden]{display:none!important}
 .form input,.form select{width:100%}
@@ -179,6 +179,20 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 .banq.over{border-color:var(--acc);background:#fff7f1}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
 .toast.on{opacity:1}
+.tjrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.tjrow label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.tjps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tjp{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:3px 10px 3px 3px;font-weight:600;font-size:14px}
+.tjp .chip{width:28px;height:28px;font-size:14px}
+.tjp small{color:var(--mute);font-weight:600;font-size:11px}
+.tjp.off{opacity:.4;text-decoration:line-through}
+.tjset{border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px}
+.tjset .sh{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.tjset .sh b{font-family:"Barlow Condensed";font-size:19px;text-transform:uppercase}
+.tjset .ids{display:flex;flex-wrap:wrap;gap:6px}
+.lvbar{height:6px;border-radius:3px;background:#e3e8ee;width:80px;overflow:hidden;display:inline-block}.lvbar i{display:block;height:100%;background:#16a05a}
+.warnbox{background:#fff3e0;border:1px solid #ffcc80;border-radius:10px;padding:8px 10px;font-size:14px;margin-bottom:10px}
+.lvsel{font-size:13px!important;padding:4px 4px!important;width:56px;flex:none}
 /* ---------- Rival ---------- */
 .sheet2{display:grid;gap:6px}
 .sheet2 select{font-size:14px;padding:6px 8px}
@@ -214,7 +228,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 <header>
   <div class="hrow">
     <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><path d="M12 2c3 3 4 7 3 11M3 9c4-1 9 0 13 4M5 19c2-4 6-7 12-7"></path></svg></div>
-    <h1>Salida al campo<small>CV Cangas de Onís · versión 5</small></h1>
+    <h1>Salida al campo<small>CV Cangas de Onís · versión 6</small></h1>
     <span class="status" id="status">Cargando…</span>
   </div>
   <nav class="tabs">
@@ -273,6 +287,11 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
         <div class="legend" id="legend"></div>
       </div>
 
+    </div>
+
+    <div class="card" id="tjCard" style="margin-top:18px;max-width:560px">
+      <h3>Tiempo de juego · <span id="tjTeam"></span></h3>
+      <div id="tjBody"></div>
     </div>
   </section>
 
@@ -358,6 +377,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
         <label class="wide">Nombre<input type="text" id="fName" placeholder="Nombre y apellido" required></label>
         <label>Dorsal<input type="number" id="fNum" min="0" max="99" inputmode="numeric" placeholder="—"></label>
         <label id="lPos">Posición<select id="fPos"></select></label>
+        <label>Nivel<select id="fLvl"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></label>
         <label>Equipo<input type="text" id="fTeam" list="teamList" placeholder="p. ej. Cadete A1"></label>
         <div style="display:flex;gap:6px" class="wide"><button class="btn pri" type="submit" id="fSubmit">Añadir</button><button class="btn ghost" type="button" id="fCancel" hidden>Cancelar</button></div>
       </form>
@@ -534,6 +554,7 @@ function renderPista(){
   $('selLineup').innerHTML = ls.length ? ls.map(l=>`<option value="${l.id}" ${L&&l.id===L.id?'selected':''}>${esc(l.name)}${!ui.team&&l.team?' · '+esc(l.team):''}</option>`).join('') : `<option>—</option>`;
   ['bDupL','bRenL','bDelL'].forEach(id=>$(id).disabled=!L);
   $('selLineup').disabled = !L;
+  renderTJ();
 
   const has = !!L;
   $('noLineup').style.display = has ? 'none' : 'block';
@@ -760,11 +781,12 @@ function renderPlayers(){
   $('plistWrap').innerHTML = keys.map(k=>{
     const arr = groups[k].sort(byNum);
     const nums = {}; arr.forEach(p=>{ if(hasNum(p)) nums[p.num]=(nums[p.num]||0)+1; });
-    const row = p=>`<div class="prow">${chip(p)}<div class="who"><b>${esc(p.name)}</b><span class="muted">${esc(p.pos||'')+(hasNum(p)?'':' · sin dorsal')}</span>${hasNum(p)&&nums[p.num]>1?' <span class="warn">· dorsal repetido</span>':''}</div><button class="icon" data-ph="${p.id}" title="Foto">📷</button><button class="icon" data-ed="${p.id}" title="Editar">✎</button><button class="icon" data-del="${p.id}" title="Borrar">🗑</button></div>`;
+    const row = p=>`<div class="prow">${chip(p)}<div class="who"><b>${esc(p.name)}</b><span class="muted">${esc((p.pos==='Sin definir'?'':p.pos+' · ')+(hasNum(p)?'':'sin dorsal · ')+seasonSets(p.id)+(seasonSets(p.id)===1?' set':' sets'))}</span>${hasNum(p)&&nums[p.num]>1?' <span class="warn">· dorsal repetido</span>':''}</div><select class="lvsel" data-lv="${p.id}" title="Nivel">${['','1','2','3','4','5','6','7','8','9'].map(v=>`<option value="${v}" ${String(p.lvl||'')===v?'selected':''}>${v?'N'+v:'N–'}</option>`).join('')}</select><button class="icon" data-ph="${p.id}" title="Foto">📷</button><button class="icon" data-ed="${p.id}" title="Editar">✎</button><button class="icon" data-del="${p.id}" title="Borrar">🗑</button></div>`;
     return `<div class="team"><h4>${k?esc(k):'Sin equipo'} <span class="n">${arr.length} jugadoras</span></h4><div class="plist">`+arr.map(row).join('')+`</div></div>`;
   }).join('');
   $('plistWrap').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>startEdit(b.dataset.ed));
   $('plistWrap').querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>fotoDlg(b.dataset.ph));
+  $('plistWrap').querySelectorAll('[data-lv]').forEach(sel=>sel.onchange=()=>{ const p=P(sel.dataset.lv); if(p){ p.lvl=(+sel.value)||null; persist(); } });
   $('plistWrap').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
     const p=P(b.dataset.del); confirmDlg('Borrar jugadora',`¿Borrar a <b>${esc(p.name)}</b>? También se quitará de las alineaciones.`,'Borrar',()=>{
       S.players = S.players.filter(x=>x!==p); if(FOTOS[p.id]){ delete FOTOS[p.id]; saveFotos(); }
@@ -803,7 +825,7 @@ $('fotosIn').onchange = async e=>{
 };
 function startEdit(id){
   const p = P(id); if(!p) return; editing = id;
-  $('fName').value=p.name; $('fNum').value=hasNum(p)?p.num:''; $('fPos').value=posOf(p.pos).k; $('fTeam').value=p.team||'';
+  $('fName').value=p.name; $('fNum').value=hasNum(p)?p.num:''; $('fPos').value=posOf(p.pos).k; $('fTeam').value=p.team||''; $('fLvl').value=p.lvl||'';
   $('formTitle').textContent='Editar jugadora'; $('fSubmit').textContent='Guardar cambios'; $('fCancel').hidden=false;
   window.scrollTo({top:0,behavior:'smooth'}); $('fName').focus();
 }
@@ -815,10 +837,10 @@ function resetForm(keepTeam){
 $('fCancel').onclick = ()=>resetForm(false);
 $('pForm').onsubmit = e=>{
   e.preventDefault();
-  const name=$('fName').value.trim(), n=parseInt($('fNum').value,10), num=isNaN(n)?null:n, pos=$('fPos').value, team=$('fTeam').value.trim();
+  const name=$('fName').value.trim(), n=parseInt($('fNum').value,10), num=isNaN(n)?null:n, pos=$('fPos').value, team=$('fTeam').value.trim(), lvl=(+$('fLvl').value)||null;
   if(!name) return;
-  if(editing){ const p=P(editing); Object.assign(p,{name,num,pos,team}); toast('Cambios guardados'); resetForm(false); }
-  else { S.players.push({id:uid(),name,num,pos,team}); toast(name+' añadida'); resetForm(true); $('fName').focus(); }
+  if(editing){ const p=P(editing); Object.assign(p,{name,num,pos,team,lvl}); toast('Cambios guardados'); resetForm(false); }
+  else { S.players.push({id:uid(),name,num,pos,team,lvl}); toast(name+' añadida'); resetForm(true); $('fName').focus(); }
   persist(); renderPlayers();
 };
 $('fFilter').onchange = e=>{ ui.filter=e.target.value; saveUI(); renderPlayers(); };
@@ -839,7 +861,7 @@ $('bBulk').onclick = ()=>{
 };
 
 // ---------- pasar datos entre móviles ----------
-const fullData = ()=>({app:'salida-al-campo', v:1, players:S.players, lineups:S.lineups, convs:S.convs||[], rivals:S.rivals||[]});
+const fullData = ()=>({app:'salida-al-campo', v:1, players:S.players, lineups:S.lineups, convs:S.convs||[], rivals:S.rivals||[], matches:S.matches||[], tj:S.tj||{}});
 $('bShare').onclick = async ()=>{
   if(!S.players.length){ toast('No hay datos que exportar'); return; }
   const txt = JSON.stringify(fullData());
@@ -862,7 +884,7 @@ function importData(t){
     ? `Se reemplazarán los datos de este móvil por los del archivo: ${players.length} jugadoras, ${(d.lineups||[]).length} alineaciones${d.convs?', '+d.convs.length+' convocatorias':''}.`
     : `Se cargarán ${players.length} jugadoras y ${(d.lineups||[]).length} alineaciones${d.convs?', '+d.convs.length+' convocatorias':''}.`;
   confirmDlg('Importar datos', msg, 'Importar', ()=>{
-    S.players = players; S.lineups = d.lineups||[]; S.convs = d.convs||[]; S.rivals = d.rivals||[];
+    S.players = players; S.lineups = d.lineups||[]; S.convs = d.convs||[]; S.rivals = d.rivals||[]; S.matches = d.matches||[]; S.tj = d.tj||{};
     ui.lineupId=null; ui.off=0; ui.convId=null; ui.rivalId=null; ui.team=''; ui.tab='pista';
     $('importText').value=''; persist(); renderTabs(); toast('Datos importados');
   });
@@ -1131,6 +1153,130 @@ $('v-rival').addEventListener('click', e=>{
   }
   else return;
   persist(); renderRival();
+});
+
+// ================= TIEMPO DE JUEGO =================
+S.matches = S.matches || []; S.tj = S.tj || {};
+const lvOf = p => (p && +p.lvl) || 5;
+const seasonSets = id => S.matches.reduce((a,m)=>a+m.sets.filter(s=>s.includes(id)).length,0);
+let TJ_LAST = null;
+function planSets(present, sets, N, mode, weak){
+  const n = present.length, T = sets*N;
+  if(n < N) return {err:`Hacen falta al menos ${N} jugadoras convocadas.`};
+  if(n > T) return {err:`Con ${n} convocadas y ${sets} set${sets>1?'s':''} solo hay ${T} puestos: no pueden jugar todas un set completo. Sube el número de sets o convoca a menos.`};
+  const c = new Map();
+  if(mode==='igual'){
+    const base = Math.min(Math.floor(T/n), sets); let R = T - base*n;
+    present.forEach(p=>c.set(p.id, base));
+    const ord = [...present].sort((a,b)=>seasonSets(a.id)-seasonSets(b.id) || lvOf(b)-lvOf(a) || a.name.localeCompare(b.name,'es'));
+    for(const p of ord){ if(R<=0) break; if(c.get(p.id)<sets){ c.set(p.id, c.get(p.id)+1); R--; } }
+  } else {
+    present.forEach(p=>c.set(p.id, 1)); let R = T - n;
+    const ord = [...present].sort((a,b)=>lvOf(b)-lvOf(a) || seasonSets(a.id)-seasonSets(b.id));
+    for(const p of ord){ while(R>0 && c.get(p.id)<sets){ c.set(p.id, c.get(p.id)+1); R--; } if(R<=0) break; }
+  }
+  const conc = mode==='mejores' && weak>0 && weak<=sets, wi = weak-1;
+  const tryAssign = bySum => {
+    const SS = Array.from({length:sets}, ()=>({ids:[], sum:0}));
+    const rem = i => N - SS[i].ids.length;
+    const put = (p,i)=>{ SS[i].ids.push(p.id); SS[i].sum += lvOf(p); };
+    const multi = present.filter(p=>c.get(p.id)>1).sort((a,b)=>c.get(b.id)-c.get(a.id) || lvOf(b)-lvOf(a));
+    for(const p of multi){
+      const idx = SS.map((_,i)=>i).filter(i=>rem(i)>0).sort((a,b)=> conc ? ((a===wi)-(b===wi) || rem(b)-rem(a))
+        : bySum ? (SS[a].sum/Math.max(1,SS[a].ids.length) - SS[b].sum/Math.max(1,SS[b].ids.length) || rem(b)-rem(a)) : (rem(b)-rem(a) || SS[a].sum-SS[b].sum));
+      if(idx.length < c.get(p.id)) return null;
+      idx.slice(0, c.get(p.id)).forEach(i=>put(p,i));
+    }
+    const singles = present.filter(p=>c.get(p.id)===1);
+    if(conc){
+      singles.sort((a,b)=>lvOf(a)-lvOf(b));
+      for(const p of singles){ if(rem(wi)>0) put(p,wi); else { const i = SS.map((_,i)=>i).filter(i=>rem(i)>0).sort((a,b)=>rem(b)-rem(a) || SS[a].sum-SS[b].sum)[0]; if(i===undefined) return null; put(p,i); } }
+    } else {
+      singles.sort((a,b)=>lvOf(b)-lvOf(a));
+      for(const p of singles){ const i = SS.map((_,i)=>i).filter(i=>rem(i)>0).sort((a,b)=>(SS[a].sum + lvOf(p)*0) - SS[b].sum - (rem(a)-rem(b))*0 || rem(b)-rem(a))[0]; if(i===undefined) return null; put(p,i); }
+    }
+    return SS.every(s=>s.ids.length===N) ? SS : null;
+  };
+  const SS = tryAssign(true) || tryAssign(false);
+  if(!SS) return {err:'No he podido repartir los sets con estas convocadas.'};
+  if(!conc){ // igualar el nivel entre sets intercambiando jugadoras
+    let guard = 0, improved = true;
+    while(improved && guard++ < 300){
+      improved = false;
+      outer: for(let a=0;a<sets;a++) for(let b=a+1;b<sets;b++){
+        const A=SS[a], B=SS[b];
+        for(const x of A.ids){ if(B.ids.includes(x)) continue;
+          for(const y of B.ids){ if(A.ids.includes(y)) continue;
+            const d = lvOf(P(y)) - lvOf(P(x));
+            if(((A.sum+d)-(B.sum-d))**2 < (A.sum-B.sum)**2 - 1e-9){
+              A.ids[A.ids.indexOf(x)] = y; B.ids[B.ids.indexOf(y)] = x; A.sum += d; B.sum -= d; improved = true; break outer;
+            } } } }
+    }
+  }
+  return {sets: SS.map(s=>s.ids.sort((a,b)=>lvOf(P(b))-lvOf(P(a)))), c};
+}
+function histHtml(team){
+  const ms = S.matches.filter(m=>m.team===team);
+  if(!ms.length) return '<p class="muted" style="margin-top:10px">Cuando registres partidos, «Repartir igual» tendrá en cuenta los sets que lleva cada niña en la temporada.</p>';
+  return `<details style="margin-top:12px"><summary>Partidos registrados (${ms.length})</summary>${ms.slice().reverse().map(m=>`<div class="prow" style="margin-bottom:6px"><div class="who"><b>${esc(m.name)}</b><span class="muted">${esc(m.date)} · ${m.sets.length} sets</span></div><button class="icon" data-delm="${m.id}" title="Borrar">🗑</button></div>`).join('')}</details>`;
+}
+function renderTJ(){
+  const box = $('tjBody'), team = ui.team;
+  $('tjTeam').textContent = team || '';
+  if(!team){ box.innerHTML = '<p class="muted">Elige un equipo arriba para planificar quién juega cada set.</p>'; return; }
+  const cfg = S.tj[team] = S.tj[team] || {sets:3, mode:'igual', weak:0, absent:[]};
+  const N = defFormat(team);
+  const roster = S.players.filter(p=>p.team===team).sort(byNum);
+  if(!roster.length){ box.innerHTML = '<p class="muted">Este equipo no tiene jugadoras.</p>'; return; }
+  const present = roster.filter(p=>!cfg.absent.includes(p.id));
+  let h = `<div class="tjrow"><label class="muted">Sets del partido</label><select data-tj="sets">${[1,2,3,4,5].map(n=>`<option ${n===cfg.sets?'selected':''}>${n}</option>`).join('')}</select>
+    <div class="seg" id="tjMode"><button data-v="igual" class="${cfg.mode==='igual'?'on':''}">Repartir igual</button><button data-v="mejores" class="${cfg.mode==='mejores'?'on':''}">Jugar con las mejores</button></div></div>`;
+  if(cfg.mode==='mejores') h += `<div class="tjrow"><label class="muted">Las de menos nivel</label><select data-tj="weak"><option value="0" ${!cfg.weak?'selected':''}>repartidas entre los sets</option>${Array.from({length:cfg.sets},(_,i)=>`<option value="${i+1}" ${cfg.weak===i+1?'selected':''}>juntas en el set ${i+1}</option>`).join('')}</select></div>`;
+  h += `<p class="muted" style="margin:0 0 6px">Convocadas: ${present.length} de ${roster.length} · ${N} en pista por set · toca a una para quitarla o ponerla</p>`;
+  h += `<div class="tjps">${roster.map(p=>`<button class="tjp ${cfg.absent.includes(p.id)?'off':''}" data-tg="${p.id}">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'} · ${seasonSets(p.id)} set${seasonSets(p.id)===1?'':'s'}</small></span></button>`).join('')}</div>`;
+  const noLv = present.filter(p=>!p.lvl).length;
+  if(noLv && cfg.mode==='mejores') h += `<div class="warnbox">${noLv} convocada${noLv>1?'s':''} sin nivel: cuentan como 5. Ponles nota en la pestaña Jugadoras.</div>`;
+  const r = planSets(present, cfg.sets, N, cfg.mode, cfg.weak||0);
+  if(r.err){ TJ_LAST = null; box.innerHTML = h + `<div class="warnbox">${r.err}</div>` + histHtml(team); return; }
+  h += r.sets.map((ids,i)=>{ const avg = ids.reduce((a,id)=>a+lvOf(P(id)),0)/ids.length;
+    return `<div class="tjset"><div class="sh"><b>Set ${i+1}</b><span class="lvbar"><i style="width:${avg/9*100}%"></i></span><span class="muted">nivel ${avg.toFixed(1)}</span><button class="btn" data-ver="${i}" style="margin-left:auto;padding:6px 10px;font-size:13px">Ver en pista</button></div><div class="ids">${ids.map(id=>{ const p=P(id); return `<span class="tjp">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'}</small></span></span>`; }).join('')}</div></div>`;
+  }).join('');
+  h += `<p class="muted" style="margin:6px 0 10px">Sets en este partido: ${present.map(p=>`<b>${esc(shortName(p.name))}</b> ${r.c.get(p.id)}`).join(' · ')}</p>`;
+  h += `<button class="btn pri" data-reg="1">✅ Registrar partido jugado</button>`;
+  h += histHtml(team);
+  box.innerHTML = h;
+  TJ_LAST = {team, N, sets:r.sets};
+}
+$('tjBody').addEventListener('change', e=>{
+  const t = e.target, k = t.dataset.tj; if(!k) return;
+  const cfg = S.tj[ui.team]; if(!cfg) return;
+  if(k==='sets'){ cfg.sets = +t.value; if(cfg.weak>cfg.sets) cfg.weak = 0; }
+  if(k==='weak') cfg.weak = +t.value;
+  persist(); renderTJ();
+});
+$('tjBody').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  const team = ui.team, cfg = S.tj[team]; if(!cfg) return;
+  if(b.dataset.tg){ const id=b.dataset.tg; cfg.absent = cfg.absent.includes(id) ? cfg.absent.filter(x=>x!==id) : cfg.absent.concat(id); persist(); renderTJ(); return; }
+  if(b.closest('#tjMode')){ cfg.mode = b.dataset.v; persist(); renderTJ(); return; }
+  if(b.dataset.ver!==undefined && TJ_LAST){
+    const i = +b.dataset.ver, ids = TJ_LAST.sets[i], name = `${team} · Set ${i+1}`;
+    let L = S.lineups.find(l=>l.team===team && l.name===name);
+    if(!L){ L = {id:uid(), name, team, format:TJ_LAST.N, zones:{}, libero:null, serve:true}; S.lineups.push(L); }
+    for(let z=1;z<=6;z++) L.zones[z] = null;
+    ids.forEach((id,k)=>L.zones[k+1]=id); L.format = TJ_LAST.N;
+    ui.lineupId = L.id; ui.off = 0; persist(); renderPista(); window.scrollTo({top:0,behavior:'smooth'}); toast(`Set ${i+1} en la pista`); return;
+  }
+  if(b.dataset.reg && TJ_LAST){
+    const sets = TJ_LAST.sets.map(s=>s.slice());
+    askText('Registrar partido','Rival o nombre del partido','', v=>{
+      S.matches.push({id:uid(), team, name:v, date:new Date().toLocaleDateString('es-ES'), sets});
+      persist(); renderTJ(); toast('Partido registrado');
+    });
+    return;
+  }
+  if(b.dataset.delm){ const m=S.matches.find(x=>x.id===b.dataset.delm); if(!m) return;
+    confirmDlg('Borrar partido',`¿Borrar <b>${esc(m.name)}</b>? Se quitarán sus sets del recuento.`,'Borrar',()=>{ S.matches=S.matches.filter(x=>x!==m); persist(); renderTJ(); }); }
 });
 
 renderTabs();
