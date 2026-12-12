@@ -235,7 +235,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 <header>
   <div class="hrow">
     <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><path d="M12 2c3 3 4 7 3 11M3 9c4-1 9 0 13 4M5 19c2-4 6-7 12-7"></path></svg></div>
-    <h1>Salida al campo<small>CV Cangas de Onís · versión 9</small></h1>
+    <h1>Salida al campo<small>CV Cangas de Onís · versión 10</small></h1>
     <span class="status" id="status">Cargando…</span>
   </div>
   <nav class="tabs">
@@ -1172,7 +1172,7 @@ let SRVW = 0.5;   // peso del saque al valorar a una jugadora
 const lvOf = p => (1-SRVW)*rawLv(p) + SRVW*srvOf(p);
 const bySrv = (a,b)=> srvOf(P(b))-srvOf(P(a)) || rawLv(P(b))-rawLv(P(a));
 const srvLine = ids => `<p class="muted" style="margin:6px 0 0">Orden de saque: ${ids.map((id,k)=>`<b>${k+1}º</b> ${esc(shortName(P(id).name))}`).join(' → ')}</p>`;
-const seasonSets = id => S.matches.reduce((a,m)=>a+m.sets.filter(s=>s.includes(id)).length,0);
+const seasonSets = id => { const t = (P(id)||{}).team; return S.matches.reduce((a,m)=> m.team===t ? a+m.sets.filter(s=>s.includes(id)).length : a, 0); };  // solo partidos de su propio equipo
 let TJ_LAST = null;
 function planSets(present, sets, N, mode, weak){
   const n = present.length, T = sets*N;
