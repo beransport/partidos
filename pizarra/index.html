@@ -123,7 +123,7 @@ textarea{width:100%;min-height:110px;font-size:14px;font-family:ui-monospace,Men
 .empty{padding:22px;text-align:center;color:var(--mute);background:#fff;border:1px dashed var(--line);border-radius:14px;margin-bottom:12px}
 
 /* ---------- Jugadoras ---------- */
-.form{display:grid;grid-template-columns:2fr 70px 1.2fr 70px 1.2fr auto;gap:8px;align-items:end}
+.form{display:grid;grid-template-columns:2fr 70px 1.2fr 64px 64px 1.2fr auto;gap:8px;align-items:end}
 .form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.4px}
 [hidden]{display:none!important}
 .form input,.form select{width:100%}
@@ -191,6 +191,13 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 .tjset .sh b{font-family:"Barlow Condensed";font-size:19px;text-transform:uppercase}
 .tjset .ids{display:flex;flex-wrap:wrap;gap:6px}
 .lvbar{height:6px;border-radius:3px;background:#e3e8ee;width:80px;overflow:hidden;display:inline-block}.lvbar i{display:block;height:100%;background:#16a05a}
+.stab{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.stab th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--mute);padding:4px}
+.stab td{padding:4px;border-top:1px solid var(--line)}
+.stab td:first-child{display:flex;align-items:center;gap:6px}
+.stab .chip{width:26px;height:26px;font-size:13px}
+.stab tr.low td{background:#fdecea}
+.stab tr.high td{background:#eaf7ef}
 .warnbox{background:#fff3e0;border:1px solid #ffcc80;border-radius:10px;padding:8px 10px;font-size:14px;margin-bottom:10px}
 .lvsel{font-size:13px!important;padding:4px 4px!important;width:56px;flex:none}
 /* ---------- Rival ---------- */
@@ -228,7 +235,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 <header>
   <div class="hrow">
     <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><path d="M12 2c3 3 4 7 3 11M3 9c4-1 9 0 13 4M5 19c2-4 6-7 12-7"></path></svg></div>
-    <h1>Salida al campo<small>CV Cangas de Onís · versión 8</small></h1>
+    <h1>Salida al campo<small>CV Cangas de Onís · versión 9</small></h1>
     <span class="status" id="status">Cargando…</span>
   </div>
   <nav class="tabs">
@@ -378,6 +385,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
         <label>Dorsal<input type="number" id="fNum" min="0" max="99" inputmode="numeric" placeholder="—"></label>
         <label id="lPos">Posición<select id="fPos"></select></label>
         <label>Nivel<select id="fLvl"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></label>
+        <label>Saque<select id="fSrv"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></label>
         <label>Equipo<input type="text" id="fTeam" list="teamList" placeholder="p. ej. Cadete A1"></label>
         <div style="display:flex;gap:6px" class="wide"><button class="btn pri" type="submit" id="fSubmit">Añadir</button><button class="btn ghost" type="button" id="fCancel" hidden>Cancelar</button></div>
       </form>
@@ -781,12 +789,13 @@ function renderPlayers(){
   $('plistWrap').innerHTML = keys.map(k=>{
     const arr = groups[k].sort(byNum);
     const nums = {}; arr.forEach(p=>{ if(hasNum(p)) nums[p.num]=(nums[p.num]||0)+1; });
-    const row = p=>`<div class="prow">${chip(p)}<div class="who"><b>${esc(p.name)}</b><span class="muted">${esc((p.pos==='Sin definir'?'':p.pos+' · ')+(hasNum(p)?'':'sin dorsal · ')+seasonSets(p.id)+(seasonSets(p.id)===1?' set':' sets'))}</span>${hasNum(p)&&nums[p.num]>1?' <span class="warn">· dorsal repetido</span>':''}</div><select class="lvsel" data-lv="${p.id}" title="Nivel">${['','1','2','3','4','5','6','7','8','9'].map(v=>`<option value="${v}" ${String(p.lvl||'')===v?'selected':''}>${v?'N'+v:'N–'}</option>`).join('')}</select><button class="icon" data-ph="${p.id}" title="Foto">📷</button><button class="icon" data-ed="${p.id}" title="Editar">✎</button><button class="icon" data-del="${p.id}" title="Borrar">🗑</button></div>`;
+    const row = p=>`<div class="prow">${chip(p)}<div class="who"><b>${esc(p.name)}</b><span class="muted">${esc((p.pos==='Sin definir'?'':p.pos+' · ')+(hasNum(p)?'':'sin dorsal · ')+seasonSets(p.id)+(seasonSets(p.id)===1?' set':' sets'))}</span>${hasNum(p)&&nums[p.num]>1?' <span class="warn">· dorsal repetido</span>':''}</div><select class="lvsel" data-lv="${p.id}" title="Nivel">${['','1','2','3','4','5','6','7','8','9'].map(v=>`<option value="${v}" ${String(p.lvl||'')===v?'selected':''}>${v?'N'+v:'N–'}</option>`).join('')}</select><select class="lvsel" data-sv="${p.id}" title="Saque">${['','1','2','3','4','5','6','7','8','9'].map(v=>`<option value="${v}" ${String(p.srv||'')===v?'selected':''}>${v?'S'+v:'S–'}</option>`).join('')}</select><button class="icon" data-ph="${p.id}" title="Foto">📷</button><button class="icon" data-ed="${p.id}" title="Editar">✎</button><button class="icon" data-del="${p.id}" title="Borrar">🗑</button></div>`;
     return `<div class="team"><h4>${k?esc(k):'Sin equipo'} <span class="n">${arr.length} jugadoras</span></h4><div class="plist">`+arr.map(row).join('')+`</div></div>`;
   }).join('');
   $('plistWrap').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>startEdit(b.dataset.ed));
   $('plistWrap').querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>fotoDlg(b.dataset.ph));
   $('plistWrap').querySelectorAll('[data-lv]').forEach(sel=>sel.onchange=()=>{ const p=P(sel.dataset.lv); if(p){ p.lvl=(+sel.value)||null; persist(); } });
+  $('plistWrap').querySelectorAll('[data-sv]').forEach(sel=>sel.onchange=()=>{ const p=P(sel.dataset.sv); if(p){ p.srv=(+sel.value)||null; persist(); } });
   $('plistWrap').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
     const p=P(b.dataset.del); confirmDlg('Borrar jugadora',`¿Borrar a <b>${esc(p.name)}</b>? También se quitará de las alineaciones.`,'Borrar',()=>{
       S.players = S.players.filter(x=>x!==p); if(FOTOS[p.id]){ delete FOTOS[p.id]; saveFotos(); }
@@ -825,7 +834,7 @@ $('fotosIn').onchange = async e=>{
 };
 function startEdit(id){
   const p = P(id); if(!p) return; editing = id;
-  $('fName').value=p.name; $('fNum').value=hasNum(p)?p.num:''; $('fPos').value=posOf(p.pos).k; $('fTeam').value=p.team||''; $('fLvl').value=p.lvl||'';
+  $('fName').value=p.name; $('fNum').value=hasNum(p)?p.num:''; $('fPos').value=posOf(p.pos).k; $('fTeam').value=p.team||''; $('fLvl').value=p.lvl||''; $('fSrv').value=p.srv||'';
   $('formTitle').textContent='Editar jugadora'; $('fSubmit').textContent='Guardar cambios'; $('fCancel').hidden=false;
   window.scrollTo({top:0,behavior:'smooth'}); $('fName').focus();
 }
@@ -837,10 +846,10 @@ function resetForm(keepTeam){
 $('fCancel').onclick = ()=>resetForm(false);
 $('pForm').onsubmit = e=>{
   e.preventDefault();
-  const name=$('fName').value.trim(), n=parseInt($('fNum').value,10), num=isNaN(n)?null:n, pos=$('fPos').value, team=$('fTeam').value.trim(), lvl=(+$('fLvl').value)||null;
+  const name=$('fName').value.trim(), n=parseInt($('fNum').value,10), num=isNaN(n)?null:n, pos=$('fPos').value, team=$('fTeam').value.trim(), lvl=(+$('fLvl').value)||null, srv=(+$('fSrv').value)||null;
   if(!name) return;
-  if(editing){ const p=P(editing); Object.assign(p,{name,num,pos,team,lvl}); toast('Cambios guardados'); resetForm(false); }
-  else { S.players.push({id:uid(),name,num,pos,team,lvl}); toast(name+' añadida'); resetForm(true); $('fName').focus(); }
+  if(editing){ const p=P(editing); Object.assign(p,{name,num,pos,team,lvl,srv}); toast('Cambios guardados'); resetForm(false); }
+  else { S.players.push({id:uid(),name,num,pos,team,lvl,srv}); toast(name+' añadida'); resetForm(true); $('fName').focus(); }
   persist(); renderPlayers();
 };
 $('fFilter').onchange = e=>{ ui.filter=e.target.value; saveUI(); renderPlayers(); };
@@ -1157,7 +1166,12 @@ $('v-rival').addEventListener('click', e=>{
 
 // ================= TIEMPO DE JUEGO =================
 S.matches = S.matches || []; S.tj = S.tj || {};
-const lvOf = p => (p && +p.lvl) || 5;
+const rawLv = p => (p && +p.lvl) || 5;
+const srvOf = p => (p && +p.srv) || rawLv(p);
+let SRVW = 0.5;   // peso del saque al valorar a una jugadora
+const lvOf = p => (1-SRVW)*rawLv(p) + SRVW*srvOf(p);
+const bySrv = (a,b)=> srvOf(P(b))-srvOf(P(a)) || rawLv(P(b))-rawLv(P(a));
+const srvLine = ids => `<p class="muted" style="margin:6px 0 0">Orden de saque: ${ids.map((id,k)=>`<b>${k+1}º</b> ${esc(shortName(P(id).name))}`).join(' → ')}</p>`;
 const seasonSets = id => S.matches.reduce((a,m)=>a+m.sets.filter(s=>s.includes(id)).length,0);
 let TJ_LAST = null;
 function planSets(present, sets, N, mode, weak){
@@ -1213,12 +1227,21 @@ function planSets(present, sets, N, mode, weak){
             } } } }
     }
   }
-  return {sets: SS.map(s=>s.ids.sort((a,b)=>lvOf(P(b))-lvOf(P(a)))), c};
+  return {sets: SS.map(s=>s.ids.sort(bySrv)), c};
+}
+function seasonTable(team){
+  const ms = S.matches.filter(m=>m.team===team); if(!ms.length) return '';
+  const rows = S.players.filter(p=>p.team===team).map(p=>{ const pm = ms.filter(m=>m.sets.some(x=>x.includes(p.id))).length; const st = ms.reduce((a,m)=>a+m.sets.filter(x=>x.includes(p.id)).length,0); return {p, pm, st, avg: pm? st/pm : 0}; });
+  const tot = rows.reduce((a,r)=>a+r.st,0), mean = rows.length ? tot/rows.length : 0;
+  rows.sort((a,b)=>a.st-b.st || a.avg-b.avg);
+  return `<details open style="margin-top:12px"><summary>Temporada · sets por niña (${ms.length} partido${ms.length>1?'s':''})</summary>
+   <table class="stab"><tr><th>Jugadora</th><th>Partidos</th><th>Sets</th><th>Media</th></tr>${rows.map(r=>`<tr class="${r.st < mean-1 ? 'low' : r.st > mean+1 ? 'high' : ''}"><td>${chip(r.p)} ${esc(shortName(r.p.name))}</td><td>${r.pm}</td><td><b>${r.st}</b></td><td>${r.pm? r.avg.toFixed(1):'–'}</td></tr>`).join('')}</table>
+   <p class="muted" style="margin:6px 0 0">Media del equipo: ${mean.toFixed(1)} sets por niña. En rojo, las que van más de un set por debajo.</p></details>`;
 }
 function histHtml(team){
   const ms = S.matches.filter(m=>m.team===team);
   if(!ms.length) return '<p class="muted" style="margin-top:10px">Cuando registres partidos, «Que jueguen todas» tendrá en cuenta los sets que lleva cada niña en la temporada.</p>';
-  return `<details style="margin-top:12px"><summary>Partidos registrados (${ms.length})</summary>${ms.slice().reverse().map(m=>`<div class="prow" style="margin-bottom:6px"><div class="who"><b>${esc(m.name)}</b><span class="muted">${esc(m.date)} · ${m.sets.length} sets</span></div><button class="icon" data-delm="${m.id}" title="Borrar">🗑</button></div>`).join('')}</details>`;
+  return seasonTable(team) + `<details style="margin-top:12px"><summary>Partidos registrados (${ms.length})</summary>${ms.slice().reverse().map(m=>`<div class="prow" style="margin-bottom:6px"><div class="who"><b>${esc(m.name)}</b><span class="muted">${esc(m.date)} · ${m.sets.length} sets</span></div><button class="icon" data-delm="${m.id}" title="Borrar">🗑</button></div>`).join('')}</details>`;
 }
 function renderTJ(){
   const box = $('tjBody'), team = ui.team;
@@ -1226,22 +1249,26 @@ function renderTJ(){
   if(!team){ box.innerHTML = '<p class="muted">Elige un equipo arriba para planificar quién juega cada set.</p>'; return; }
   const cfg = S.tj[team] = S.tj[team] || {sets:3, mode:'igual', weak:0, absent:[]};
   if(cfg.mode==='mejores') cfg.mode = 'directo';
+  SRVW = cfg.srvw===undefined ? 0.5 : cfg.srvw;
   const N = defFormat(team);
   const roster = S.players.filter(p=>p.team===team).sort(byNum);
   if(!roster.length){ box.innerHTML = '<p class="muted">Este equipo no tiene jugadoras.</p>'; return; }
   const present = roster.filter(p=>!cfg.absent.includes(p.id));
   let h = `<div class="tjrow"><label class="muted">Sets del partido</label><select data-tj="sets">${[1,2,3,4,5].map(n=>`<option ${n===cfg.sets?'selected':''}>${n}</option>`).join('')}</select>
-    <div class="seg" id="tjMode"><button data-v="igual" class="${cfg.mode==='igual'?'on':''}">Que jueguen todas</button><button data-v="directo" class="${cfg.mode==='directo'?'on':''}">A ganar</button></div></div>`;
+    <div class="seg" id="tjMode"><button data-v="igual" class="${cfg.mode==='igual'?'on':''}">Que jueguen todas</button><button data-v="directo" class="${cfg.mode==='directo'?'on':''}">A ganar</button></div></div>
+    <div class="tjrow"><label class="muted">Peso del saque</label><select data-tj="srvw">${[[0,'no cuenta'],[0.25,'poco'],[0.5,'medio'],[0.75,'mucho']].map(([v,t])=>`<option value="${v}" ${v===SRVW?'selected':''}>${t}</option>`).join('')}</select><span class="muted">al valorar a cada niña junto con su nivel</span></div>`;
   if(cfg.mode==='mejores') h += `<div class="tjrow"><label class="muted">Las de menos nivel</label><select data-tj="weak"><option value="0" ${!cfg.weak?'selected':''}>repartidas entre los sets</option>${Array.from({length:cfg.sets},(_,i)=>`<option value="${i+1}" ${cfg.weak===i+1?'selected':''}>juntas en el set ${i+1}</option>`).join('')}</select></div>`;
   h += `<p class="muted" style="margin:0 0 6px">Convocadas: ${present.length} de ${roster.length} · ${N} en pista por set · toca a una para quitarla o ponerla</p>`;
-  h += `<div class="tjps">${roster.map(p=>`<button class="tjp ${cfg.absent.includes(p.id)?'off':''}" data-tg="${p.id}">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'} · ${seasonSets(p.id)} set${seasonSets(p.id)===1?'':'s'}</small></span></button>`).join('')}</div>`;
+  h += `<div class="tjps">${roster.map(p=>`<button class="tjp ${cfg.absent.includes(p.id)?'off':''}" data-tg="${p.id}">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'} S${p.srv||'?'} · ${seasonSets(p.id)} set${seasonSets(p.id)===1?'':'s'}</small></span></button>`).join('')}</div>`;
   const noLv = present.filter(p=>!p.lvl).length;
   if(noLv && cfg.mode!=='igual') h += `<div class="warnbox">${noLv} convocada${noLv>1?'s':''} sin nivel: cuentan como 5. Ponles nota en la pestaña Jugadoras.</div>`;
+  const noSrv = present.filter(p=>!p.srv).length;
+  if(noSrv && SRVW>0) h += `<p class="muted" style="margin:-4px 0 8px">${noSrv} sin nota de saque: se usa su nivel.</p>`;
   if(cfg.mode==='directo'){ box.innerHTML = h + liveHtml(team, cfg, present, N) + histHtml(team); return; }
   const r = planSets(present, cfg.sets, N, cfg.mode, cfg.weak||0);
   if(r.err){ TJ_LAST = null; box.innerHTML = h + `<div class="warnbox">${r.err}</div>` + histHtml(team); return; }
   h += r.sets.map((ids,i)=>{ const avg = ids.reduce((a,id)=>a+lvOf(P(id)),0)/ids.length;
-    return `<div class="tjset"><div class="sh"><b>Set ${i+1}</b><span class="lvbar"><i style="width:${avg/9*100}%"></i></span><span class="muted">nivel ${avg.toFixed(1)}</span><button class="btn" data-ver="${i}" style="margin-left:auto;padding:6px 10px;font-size:13px">Ver en pista</button></div><div class="ids">${ids.map(id=>{ const p=P(id); return `<span class="tjp">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'}</small></span></span>`; }).join('')}</div></div>`;
+    return `<div class="tjset"><div class="sh"><b>Set ${i+1}</b><span class="lvbar"><i style="width:${avg/9*100}%"></i></span><span class="muted">valor ${avg.toFixed(1)}</span><button class="btn" data-ver="${i}" style="margin-left:auto;padding:6px 10px;font-size:13px">Ver en pista</button></div><div class="ids">${ids.map(id=>{ const p=P(id); return `<span class="tjp">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'} S${p.srv||'?'}</small></span></span>`; }).join('')}</div>${srvLine(ids)}</div>`;
   }).join('');
   h += `<p class="muted" style="margin:6px 0 10px">Sets en este partido: ${present.map(p=>`<b>${esc(shortName(p.name))}</b> ${r.c.get(p.id)}`).join(' · ')}</p>`;
   h += `<button class="btn pri" data-reg="1">✅ Registrar partido jugado</button>`;
@@ -1268,12 +1295,12 @@ function nextSet(present, N, g, cfg, lv){
   const forced = Math.max(0, pending.length - N*(g-1));
   const fp = [...pending].sort((a,b)=>lvOf(b)-lvOf(a)).slice(0, forced);
   const rest = present.filter(p=>!fp.includes(p)).sort((a,b)=> cfg.free==='minutos' ? (cnt(a.id)-cnt(b.id) || lvOf(b)-lvOf(a)) : (lvOf(b)-lvOf(a) || cnt(a.id)-cnt(b.id)));
-  const ids = fp.concat(rest.slice(0, N-forced)).map(p=>p.id).sort((a,b)=>lvOf(P(b))-lvOf(P(a)));
+  const ids = fp.concat(rest.slice(0, N-forced)).map(p=>p.id).sort(bySrv);
   return {ids, forced, pending: pending.length};
 }
 function setCard(title, ids, extra, right){
   const avg = ids.reduce((a,id)=>a+lvOf(P(id)),0)/Math.max(1,ids.length);
-  return `<div class="tjset"><div class="sh"><b>${title}</b><span class="lvbar"><i style="width:${avg/9*100}%"></i></span><span class="muted">nivel ${avg.toFixed(1)}</span><span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${right||''}</span></div><div class="ids">${ids.map(id=>{ const p=P(id); return p?`<span class="tjp">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'}</small></span></span>`:''; }).join('')}</div>${extra||''}</div>`;
+  return `<div class="tjset"><div class="sh"><b>${title}</b><span class="lvbar"><i style="width:${avg/9*100}%"></i></span><span class="muted">valor ${avg.toFixed(1)}</span><span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${right||''}</span></div><div class="ids">${ids.map(id=>{ const p=P(id); return p?`<span class="tjp">${chip(p)}<span>${esc(shortName(p.name))}<small> · N${p.lvl||'?'} S${p.srv||'?'}</small></span></span>`:''; }).join('')}</div>${srvLine(ids)}${extra||''}</div>`;
 }
 let LIVE_NEXT = null;
 function liveHtml(team, cfg, present, N){
@@ -1333,6 +1360,7 @@ $('tjBody').addEventListener('change', e=>{
   if(k==='sets'){ cfg.sets = +t.value; if(cfg.weak>cfg.sets) cfg.weak = 0; }
   if(k==='weak') cfg.weak = +t.value;
   if(k==='fmt') cfg.fmt = t.value;
+  if(k==='srvw') cfg.srvw = +t.value;
   persist(); renderTJ();
 });
 $('tjBody').addEventListener('click', e=>{
