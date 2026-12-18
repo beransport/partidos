@@ -237,7 +237,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 <header>
   <div class="hrow">
     <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><path d="M12 2c3 3 4 7 3 11M3 9c4-1 9 0 13 4M5 19c2-4 6-7 12-7"></path></svg></div>
-    <h1>Salida al campo<small>CV Cangas de Onís · versión 11</small></h1>
+    <h1>Salida al campo<small>CV Cangas de Onís · versión 12</small></h1>
     <span class="status" id="status">Cargando…</span>
   </div>
   <nav class="tabs">
@@ -398,6 +398,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
     <div class="bar" style="margin-top:14px">
       <label for="fFilter">Ver</label>
       <select id="fFilter"></select>
+      <button class="btn" id="bRenTeam" hidden>✎ Renombrar o unir equipo</button>
       <span class="muted" id="countAll"></span>
     </div>
     <div id="plistWrap"></div>
@@ -787,6 +788,7 @@ function renderPlayers(){
   if(ui.filter && !ts.includes(ui.filter) && ui.filter!=='__none') ui.filter='';
   const noTeam = S.players.some(p=>!p.team);
   $('fFilter').innerHTML = `<option value="">Todos los equipos</option>`+ts.map(t=>`<option ${t===ui.filter?'selected':''}>${esc(t)}</option>`).join('')+(noTeam?`<option value="__none" ${ui.filter==='__none'?'selected':''}>Sin equipo</option>`:'');
+  $('bRenTeam').hidden = !ui.filter || ui.filter==='__none';
   const nj = S.players.length;
   $('countAll').textContent = nj + (nj===1?' jugadora':' jugadoras') + ' en este móvil';
   const groups = {};
@@ -869,6 +871,18 @@ $('pForm').onsubmit = e=>{
   persist(); renderPlayers();
 };
 $('fFilter').onchange = e=>{ ui.filter=e.target.value; saveUI(); renderPlayers(); };
+$('bRenTeam').onclick = ()=>{
+  const old = ui.filter; if(!old || old==='__none') return;
+  askText('Renombrar equipo', `Nuevo nombre para «${old}» (si pones el de otro equipo, se unen)`, old, v=>{
+    if(v===old) return;
+    S.players.forEach(p=>{ if(p.team===old) p.team=v; if(p.also){ p.also = [...new Set(p.also.map(t=>t===old?v:t))].filter(t=>t!==p.team); } });
+    S.lineups.forEach(l=>{ if(l.team===old) l.team=v; });
+    (S.matches||[]).forEach(m=>{ if(m.team===old) m.team=v; });
+    if(S.tj && S.tj[old]){ if(!S.tj[v]) S.tj[v]=S.tj[old]; delete S.tj[old]; }
+    if(ui.team===old) ui.team=v;
+    ui.filter=v; persist(); renderPlayers(); toast(`«${old}» ahora es «${v}»`);
+  });
+};
 $('bBulk').onclick = ()=>{
   const team = $('bulkTeam').value.trim(); let n=0, bad=[];
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
