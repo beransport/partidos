@@ -46,10 +46,12 @@ textarea{width:100%;min-height:110px;font-size:14px;font-family:ui-monospace,Men
 .btn.danger{color:#c62828}
 .btn:disabled{opacity:.45;cursor:default}
 .layout{display:grid;grid-template-columns:minmax(0,560px);gap:18px;align-items:start}
+.layout>div{min-width:0}
+#tjCard{min-width:0;overflow-wrap:anywhere}
 .orden{margin-top:10px;background:var(--navy);color:#fff;border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .orden .ol{width:100%;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;opacity:.8}
-.orden .on{display:flex;gap:4px;flex-wrap:nowrap;justify-content:space-between;width:100%;font-family:"Barlow Condensed";font-weight:800;font-size:26px;line-height:1}
-.orden .on span{display:inline-flex;flex-direction:column;align-items:center;min-width:34px}
+.orden .on{display:flex;gap:2px;flex-wrap:wrap;justify-content:space-between;width:100%;font-family:"Barlow Condensed";font-weight:800;font-size:24px;line-height:1;min-width:0}
+.orden .on span{display:inline-flex;flex-direction:column;align-items:center;min-width:26px}
 .orden .on small{font-family:Barlow;font-weight:600;font-size:10px;opacity:.7;margin-top:2px}
 .orden .sep{opacity:.45}
 @media (max-width:860px){.layout{grid-template-columns:1fr}}
@@ -95,7 +97,7 @@ textarea{width:100%;min-height:110px;font-size:14px;font-family:ui-monospace,Men
 .arena:fullscreen .fsbtn{bottom:12px;right:12px}
 .tok{touch-action:none}
 .bench{margin-top:10px;background:#fff;border:2px dashed var(--line);border-radius:14px;padding:8px 10px 10px}
-.bench .bh{display:flex;align-items:baseline;gap:8px;margin-bottom:6px;font-family:"Barlow Condensed";font-weight:800;font-size:17px;text-transform:uppercase}
+.bench .bh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin-bottom:6px;font-family:"Barlow Condensed";font-weight:800;font-size:17px;text-transform:uppercase}
 .bench .bz{display:flex;flex-wrap:wrap;gap:6px;min-height:36px}
 .bench.over{border-color:var(--acc);background:#fff7f1}
 .court.over{outline:4px solid #ffd54a;outline-offset:-4px}
@@ -235,7 +237,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 <header>
   <div class="hrow">
     <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><path d="M12 2c3 3 4 7 3 11M3 9c4-1 9 0 13 4M5 19c2-4 6-7 12-7"></path></svg></div>
-    <h1>Salida al campo<small>CV Cangas de Onís · versión 10</small></h1>
+    <h1>Salida al campo<small>CV Cangas de Onís · versión 11</small></h1>
     <span class="status" id="status">Cargando…</span>
   </div>
   <nav class="tabs">
@@ -250,7 +252,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
   <!-- ======== PISTA ======== -->
   <section class="view on" id="v-pista">
     <div class="bar">
-      <label for="selTeam">Equipo</label>
+      <label for="selTeam">Estoy con</label>
       <select id="selTeam"></select>
       <label for="selLineup">Alineación</label>
       <select id="selLineup"></select>
@@ -387,6 +389,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
         <label>Nivel<select id="fLvl"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></label>
         <label>Saque<select id="fSrv"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></label>
         <label>Equipo<input type="text" id="fTeam" list="teamList" placeholder="p. ej. Cadete A1"></label>
+        <div class="wide" id="alsoBox" style="font-size:13px"></div>
         <div style="display:flex;gap:6px" class="wide"><button class="btn pri" type="submit" id="fSubmit">Añadir</button><button class="btn ghost" type="button" id="fCancel" hidden>Cancelar</button></div>
       </form>
       <datalist id="teamList"></datalist>
@@ -500,7 +503,8 @@ const hasNum = p => p && p.num!==null && p.num!==undefined && p.num!=='' && !isN
 const initials = n => String(n||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
 const lbl = p => hasNum(p) ? String(p.num) : initials(p.name);
 const numTxt = p => hasNum(p) ? '#'+p.num+' ' : '';
-const teams = () => [...new Set(S.players.filter(p=>!isStaff(p)).map(p=>p.team).concat(S.lineups.map(l=>l.team)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+const inTeam = (p,t) => !!p && !!t && (p.team===t || (p.also||[]).includes(t));
+const teams = () => [...new Set(S.players.filter(p=>!isStaff(p)).flatMap(p=>[p.team].concat(p.also||[])).concat(S.lineups.map(l=>l.team)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
 const byNum = (a,b)=> (hasNum(a)?a.num:999)-(hasNum(b)?b.num:999) || a.name.localeCompare(b.name,'es');
 function chip(p, size){
   const po = posOf(p&&p.pos);
@@ -557,6 +561,10 @@ function renderPista(){
   const ts = teams();
   if(ui.team && !ts.includes(ui.team)) ui.team='';
   $('selTeam').innerHTML = `<option value="">Todo el club</option>` + ts.map(t=>`<option ${t===ui.team?'selected':''}>${esc(t)}</option>`).join('');
+  if(ui.team && !curLineups().length){
+    const L0 = {id:uid(), name:'Set 1', team:ui.team, format:defFormat(ui.team), zones:{1:null,2:null,3:null,4:null,5:null,6:null}, libero:null, serve:true};
+    S.lineups.push(L0); ui.lineupId = L0.id; ui.off = 0; persist();
+  }
   const ls = curLineups();
   const L = curLineup();
   $('selLineup').innerHTML = ls.length ? ls.map(l=>`<option value="${l.id}" ${L&&l.id===L.id?'selected':''}>${esc(l.name)}${!ui.team&&l.team?' · '+esc(l.team):''}</option>`).join('') : `<option>—</option>`;
@@ -629,7 +637,7 @@ function renderPista(){
   $('bLib').onclick = ()=>pickFor('L');
   // banquillo: jugadoras del equipo que no están en pista ni de líbero
   const onCourt = new Set(Object.values(d).filter(Boolean).concat(L.libero?[L.libero]:[]));
-  const reserves = S.players.filter(p=>!isStaff(p) && (!L.team || p.team===L.team) && !onCourt.has(p.id)).sort(byNum);
+  const reserves = S.players.filter(p=>!isStaff(p) && (!L.team || inTeam(p,L.team)) && !onCourt.has(p.id)).sort(byNum);
   $('benchZ').innerHTML = reserves.length ? reserves.map(p=>`<div class="pc bc" data-id="${p.id}">${chip(p)}<span class="pn">${esc(shortName(p.name))}</span></div>`).join('')
     : `<span class="muted">No hay reservas${L.team?' en '+esc(L.team):''}.</span>`;
 
@@ -645,7 +653,7 @@ function pickFor(z){
   let onlyTeam = !!L.team;
   const draw = ()=>{
     const q = ($('pQ') ? $('pQ').value : '').toLowerCase();
-    let list = S.players.filter(p=>!isStaff(p) && (!onlyTeam || p.team===L.team));
+    let list = S.players.filter(p=>!isStaff(p) && (!onlyTeam || inTeam(p,L.team)));
     if(q) list = list.filter(p=>p.name.toLowerCase().includes(q) || String(p.num)===q);
     list.sort((a,b)=> (z==='L' ? (b.pos==='Líbero')-(a.pos==='Líbero') : 0) || byNum(a,b));
     const where = id => { if(L.libero===id) return 'líbero'; for(let k=1;k<=NZ(L);k++) if(L.zones[k]===id) return ROMAN[k]; return ''; };
@@ -773,7 +781,8 @@ $('fPos').innerHTML = POS.map(p=>`<option>${p.k}</option>`).join('');
 $('fPos').value = 'Sin definir';
 function fillTeamList(){ $('teamList').innerHTML = teams().map(t=>`<option value="${esc(t)}">`).join(''); }
 function renderPlayers(){
-  fillTeamList();
+  SEASON_TEAM = null;
+  fillTeamList(); if(!editing) renderAlso(alsoSel());
   const ts = teams();
   if(ui.filter && !ts.includes(ui.filter) && ui.filter!=='__none') ui.filter='';
   const noTeam = S.players.some(p=>!p.team);
@@ -781,7 +790,8 @@ function renderPlayers(){
   const nj = S.players.length;
   $('countAll').textContent = nj + (nj===1?' jugadora':' jugadoras') + ' en este móvil';
   const groups = {};
-  S.players.forEach(p=>{ const k=p.team||''; (groups[k]=groups[k]||[]).push(p); });
+  const extra = {};
+  S.players.forEach(p=>{ [p.team||''].concat(p.also||[]).forEach((k,i)=>{ (groups[k]=groups[k]||[]).push(p); if(i){ (extra[k]=extra[k]||new Set()).add(p.id); } }); });
   let keys = Object.keys(groups).sort((a,b)=> (a===''?1:b===''?-1:a.localeCompare(b,'es')));
   if(ui.filter==='__none') keys = keys.filter(k=>k==='');
   else if(ui.filter) keys = keys.filter(k=>k===ui.filter);
@@ -789,7 +799,7 @@ function renderPlayers(){
   $('plistWrap').innerHTML = keys.map(k=>{
     const arr = groups[k].sort(byNum);
     const nums = {}; arr.forEach(p=>{ if(hasNum(p)) nums[p.num]=(nums[p.num]||0)+1; });
-    const row = p=>`<div class="prow">${chip(p)}<div class="who"><b>${esc(p.name)}</b><span class="muted">${esc((p.pos==='Sin definir'?'':p.pos+' · ')+(hasNum(p)?'':'sin dorsal · ')+seasonSets(p.id)+(seasonSets(p.id)===1?' set':' sets'))}</span>${hasNum(p)&&nums[p.num]>1?' <span class="warn">· dorsal repetido</span>':''}</div><select class="lvsel" data-lv="${p.id}" title="Nivel">${['','1','2','3','4','5','6','7','8','9'].map(v=>`<option value="${v}" ${String(p.lvl||'')===v?'selected':''}>${v?'N'+v:'N–'}</option>`).join('')}</select><select class="lvsel" data-sv="${p.id}" title="Saque">${['','1','2','3','4','5','6','7','8','9'].map(v=>`<option value="${v}" ${String(p.srv||'')===v?'selected':''}>${v?'S'+v:'S–'}</option>`).join('')}</select><button class="icon" data-ph="${p.id}" title="Foto">📷</button><button class="icon" data-ed="${p.id}" title="Editar">✎</button><button class="icon" data-del="${p.id}" title="Borrar">🗑</button></div>`;
+    const row = p=>`<div class="prow">${chip(p)}<div class="who"><b>${esc(p.name)}</b><span class="muted">${esc((p.pos==='Sin definir'?'':p.pos+' · ')+(hasNum(p)?'':'sin dorsal · ')+seasonSets(p.id)+(seasonSets(p.id)===1?' set':' sets'))}${extra[k]&&extra[k].has(p.id)?` · <b>también</b> (de ${esc(p.team)})`:(p.also&&p.also.length?` · también en ${esc(p.also.join(', '))}`:'')}</span>${hasNum(p)&&nums[p.num]>1?' <span class="warn">· dorsal repetido</span>':''}</div><select class="lvsel" data-lv="${p.id}" title="Nivel">${['','1','2','3','4','5','6','7','8','9'].map(v=>`<option value="${v}" ${String(p.lvl||'')===v?'selected':''}>${v?'N'+v:'N–'}</option>`).join('')}</select><select class="lvsel" data-sv="${p.id}" title="Saque">${['','1','2','3','4','5','6','7','8','9'].map(v=>`<option value="${v}" ${String(p.srv||'')===v?'selected':''}>${v?'S'+v:'S–'}</option>`).join('')}</select><button class="icon" data-ph="${p.id}" title="Foto">📷</button><button class="icon" data-ed="${p.id}" title="Editar">✎</button><button class="icon" data-del="${p.id}" title="Borrar">🗑</button></div>`;
     return `<div class="team"><h4>${k?esc(k):'Sin equipo'} <span class="n">${arr.length} jugadoras</span></h4><div class="plist">`+arr.map(row).join('')+`</div></div>`;
   }).join('');
   $('plistWrap').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>startEdit(b.dataset.ed));
@@ -832,24 +842,30 @@ $('fotosIn').onchange = async e=>{
   if(miss.length) openDlg('Fotos cargadas', `<p><b>${ok}</b> fotos asignadas.</p><p class="muted">No he sabido a quién corresponden estas (usa 📷 en cada jugadora):</p><p>${miss.map(esc).join('<br>')}</p>`, `<button class="btn pri" id="fmOk">Vale</button>`), $('fmOk').onclick=closeDlg;
   else toast(ok+' fotos asignadas');
 };
+function renderAlso(sel){
+  const main = $('fTeam').value.trim(); const ts = teams().filter(t=>t!==main);
+  $('alsoBox').innerHTML = ts.length ? `<span class="muted" style="font-weight:600;text-transform:uppercase;font-size:12px">También juega en:</span> ` + ts.map(t=>`<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 10px 2px 0;text-transform:none;font-weight:500;font-size:14px;color:var(--ink);flex-direction:row"><input type="checkbox" value="${esc(t)}" ${sel.includes(t)?'checked':''}> ${esc(t)}</label>`).join('') : '';
+}
+const alsoSel = () => [...$('alsoBox').querySelectorAll('input:checked')].map(i=>i.value);
+$('fTeam').addEventListener('input', ()=>renderAlso(alsoSel()));
 function startEdit(id){
   const p = P(id); if(!p) return; editing = id;
-  $('fName').value=p.name; $('fNum').value=hasNum(p)?p.num:''; $('fPos').value=posOf(p.pos).k; $('fTeam').value=p.team||''; $('fLvl').value=p.lvl||''; $('fSrv').value=p.srv||'';
+  $('fName').value=p.name; $('fNum').value=hasNum(p)?p.num:''; $('fPos').value=posOf(p.pos).k; $('fTeam').value=p.team||''; $('fLvl').value=p.lvl||''; $('fSrv').value=p.srv||''; renderAlso(p.also||[]);
   $('formTitle').textContent='Editar jugadora'; $('fSubmit').textContent='Guardar cambios'; $('fCancel').hidden=false;
   window.scrollTo({top:0,behavior:'smooth'}); $('fName').focus();
 }
 function resetForm(keepTeam){
   const t = $('fTeam').value; editing=null; $('pForm').reset(); $('fPos').value='Sin definir';
   if(keepTeam) $('fTeam').value=t;
-  $('formTitle').textContent='Añadir jugadora'; $('fSubmit').textContent='Añadir'; $('fCancel').hidden=true;
+  $('formTitle').textContent='Añadir jugadora'; $('fSubmit').textContent='Añadir'; $('fCancel').hidden=true; renderAlso([]);
 }
 $('fCancel').onclick = ()=>resetForm(false);
 $('pForm').onsubmit = e=>{
   e.preventDefault();
-  const name=$('fName').value.trim(), n=parseInt($('fNum').value,10), num=isNaN(n)?null:n, pos=$('fPos').value, team=$('fTeam').value.trim(), lvl=(+$('fLvl').value)||null, srv=(+$('fSrv').value)||null;
+  const name=$('fName').value.trim(), n=parseInt($('fNum').value,10), num=isNaN(n)?null:n, pos=$('fPos').value, team=$('fTeam').value.trim(), lvl=(+$('fLvl').value)||null, srv=(+$('fSrv').value)||null, also=alsoSel().filter(t=>t!==team);
   if(!name) return;
-  if(editing){ const p=P(editing); Object.assign(p,{name,num,pos,team,lvl,srv}); toast('Cambios guardados'); resetForm(false); }
-  else { S.players.push({id:uid(),name,num,pos,team,lvl,srv}); toast(name+' añadida'); resetForm(true); $('fName').focus(); }
+  if(editing){ const p=P(editing); Object.assign(p,{name,num,pos,team,lvl,srv,also}); toast('Cambios guardados'); resetForm(false); }
+  else { S.players.push({id:uid(),name,num,pos,team,lvl,srv,also}); toast(name+' añadida'); resetForm(true); $('fName').focus(); }
   persist(); renderPlayers();
 };
 $('fFilter').onchange = e=>{ ui.filter=e.target.value; saveUI(); renderPlayers(); };
@@ -920,7 +936,7 @@ function curConv(){
 }
 function teamTag(t){ return String(t||'').replace(/^Cadete\s*/i,'').replace(/^Infantil\s*/i,'Inf ').replace(/^Alev[ií]n\s*/i,'Alev ').replace(/^Benjam[ií]n/i,'Benj').replace(/^Minibenjam[ií]n/i,'Mini'); }
 function pchip(p, zone){
-  const own = zone && ZT[zone]===p.team;
+  const own = zone && inTeam(p, ZT[zone]);
   const tag = (!own && p.team) ? `<span class="tg">${esc(teamTag(p.team)||p.team)}</span>` : '';
   return `<div class="pc" data-id="${p.id}">${chip(p)}<span class="pn">${esc(shortName(p.name))}</span>${tag}</div>`;
 }
@@ -944,7 +960,7 @@ function renderConv(){
   const inC = new Set(c.a.concat(c.b, c.la, c.lb));
   const f = ui.benchF || 'cadete';
   let bench = S.players.filter(p=>!isStaff(p) && !inC.has(p.id));
-  if(f==='cadete') bench = bench.filter(p=>CT.includes(p.team));
+  if(f==='cadete') bench = bench.filter(p=>CT.some(t=>inTeam(p,t)));
   bench.sort((x,y)=>(x.team||'').localeCompare(y.team||'','es') || byNum(x,y));
   $('zBench').innerHTML = bench.length ? bench.map(p=>pchip(p,null)).join('') : `<span class="muted">${f==='cadete'?'Todas las cadetes están convocadas. Pulsa «Todo el club» para ver al resto.':'No queda nadie sin convocar.'}</span>`;
   $('segBench').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===f));
@@ -1172,7 +1188,8 @@ let SRVW = 0.5;   // peso del saque al valorar a una jugadora
 const lvOf = p => (1-SRVW)*rawLv(p) + SRVW*srvOf(p);
 const bySrv = (a,b)=> srvOf(P(b))-srvOf(P(a)) || rawLv(P(b))-rawLv(P(a));
 const srvLine = ids => `<p class="muted" style="margin:6px 0 0">Orden de saque: ${ids.map((id,k)=>`<b>${k+1}º</b> ${esc(shortName(P(id).name))}`).join(' → ')}</p>`;
-const seasonSets = id => { const t = (P(id)||{}).team; return S.matches.reduce((a,m)=> m.team===t ? a+m.sets.filter(s=>s.includes(id)).length : a, 0); };  // solo partidos de su propio equipo
+let SEASON_TEAM = null;
+const seasonSets = id => { const t = SEASON_TEAM || (P(id)||{}).team; return S.matches.reduce((a,m)=> m.team===t ? a+m.sets.filter(s=>s.includes(id)).length : a, 0); };  // solo partidos de su propio equipo
 let TJ_LAST = null;
 function planSets(present, sets, N, mode, weak){
   const n = present.length, T = sets*N;
@@ -1231,7 +1248,7 @@ function planSets(present, sets, N, mode, weak){
 }
 function seasonTable(team){
   const ms = S.matches.filter(m=>m.team===team); if(!ms.length) return '';
-  const rows = S.players.filter(p=>p.team===team).map(p=>{ const pm = ms.filter(m=>m.sets.some(x=>x.includes(p.id))).length; const st = ms.reduce((a,m)=>a+m.sets.filter(x=>x.includes(p.id)).length,0); return {p, pm, st, avg: pm? st/pm : 0}; });
+  const rows = S.players.filter(p=>inTeam(p,team)).map(p=>{ const pm = ms.filter(m=>m.sets.some(x=>x.includes(p.id))).length; const st = ms.reduce((a,m)=>a+m.sets.filter(x=>x.includes(p.id)).length,0); return {p, pm, st, avg: pm? st/pm : 0}; });
   const tot = rows.reduce((a,r)=>a+r.st,0), mean = rows.length ? tot/rows.length : 0;
   rows.sort((a,b)=>a.st-b.st || a.avg-b.avg);
   return `<details open style="margin-top:12px"><summary>Temporada · sets por niña (${ms.length} partido${ms.length>1?'s':''})</summary>
@@ -1251,7 +1268,8 @@ function renderTJ(){
   if(cfg.mode==='mejores') cfg.mode = 'directo';
   SRVW = cfg.srvw===undefined ? 0.5 : cfg.srvw;
   const N = defFormat(team);
-  const roster = S.players.filter(p=>p.team===team).sort(byNum);
+  SEASON_TEAM = team;
+  const roster = S.players.filter(p=>inTeam(p,team)).sort(byNum);
   if(!roster.length){ box.innerHTML = '<p class="muted">Este equipo no tiene jugadoras.</p>'; return; }
   const present = roster.filter(p=>!cfg.absent.includes(p.id));
   let h = `<div class="tjrow"><label class="muted">Sets del partido</label><select data-tj="sets">${[1,2,3,4,5].map(n=>`<option ${n===cfg.sets?'selected':''}>${n}</option>`).join('')}</select>
