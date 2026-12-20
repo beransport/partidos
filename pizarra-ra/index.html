@@ -107,7 +107,7 @@ input[type=range]{flex:1;min-width:120px;accent-color:var(--blue);height:44px}
     </div>
     <div class="row">
       <span class="lab">Seguimiento al mover el móvil (cámara en directo)</span>
-      <div class="seg"><button id="tkFloor" class="on">Giroscopio + suelo</button><button id="tkGyro">Solo giroscopio</button><button id="tkOff">Fijo</button></div>
+      <div class="seg"><button id="tkFloor" class="on">Giroscopio + suelo</button><button id="tkGyro">Solo giroscopio</button><button id="tkOff">Fijo</button><button id="tkDiag">Diagnóstico</button></div>
     </div>
     <div class="row">
       <span class="lab">Ángulo de la cámara: <b id="fovOut">66</b>° (ajústalo si el dibujo se desliza al girar)</span>
@@ -317,7 +317,7 @@ $('bCam').addEventListener('click',async()=>{
   const motion=askMotion();
   try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw 0;
     const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-    stopCam();vid.srcObject=st;await vid.play();media=vid;setSrc('cam');if(!(await motion))toast('Sin permiso del giroscopio: el seguimiento usará solo la imagen.');else toast('Marca las cuatro esquinas. Después puedes mover el móvil.');
+    stopCam();vid.srcObject=st;await vid.play();media=vid;rvfcLoop();setSrc('cam');if(!(await motion))toast('Sin permiso del giroscopio: el seguimiento usará solo la imagen.');else toast('Marca las cuatro esquinas. Después puedes mover el móvil.');
   }catch(e){toast('Desde esta vista no se puede abrir la cámara en directo. Usa «Foto», que abre la cámara del móvil, o abre la pizarra desde tu web de Netlify.')}
 });
 $('bDemo').addEventListener('click',()=>{media=null;setSrc('demo')});
@@ -336,6 +336,7 @@ function screenM(){const a=((screen.orientation&&screen.orientation.angle)||wind
 function hRot(o0,o1){const ms=mediaSize();if(!ms||!o0||!o1)return null;const f=(Math.max(ms[0],ms[1])/2)/Math.tan(TR.fov*Math.PI/360),K=[f/ms[0],0,.5,0,f/ms[1],.5,0,0,1],M=screenM();
   return mul(mul(K,mul(mul(M,mul(tr(rotM(o1)),rotM(o0))),tr(M))),inv(K))}
 function applyH(m){S.calib=S.calib.map(p=>{const q=ap(m,p[0],p[1]);return[q[0],q[1]]})}
+function rvfcLoop(){if(!('requestVideoFrameCallback' in vid))return;TR.rvfc=true;const cb=()=>{TR.newFrame=true;if(vid.srcObject)vid.requestVideoFrameCallback(cb)};vid.requestVideoFrameCallback(cb)}
 function anchor(){TR.calib0=S.calib.map(p=>p.slice());TR.ori0=TR.ori&&TR.ori.slice();TR.oriPrev=TR.ori&&TR.ori.slice();TR.key=null;TR.Hk=[1,0,0,0,1,0,0,0,1];TR.D=null;TR.fails=0;TR.q=1;TR.lastT=-1}
 function grab(){const ms=mediaSize(),pw=320,ph=Math.round(320*ms[1]/ms[0]);
   if(!TR.can){TR.can=document.createElement('canvas');TR.cx=TR.can.getContext('2d',{willReadFrequently:true})}
@@ -359,8 +360,8 @@ function feats(im,ok,max){const{w,h,g}=im,out=[];
     for(let y=cy;y<Math.min(cy+14,h-6);y+=2)for(let x=cx;x<Math.min(cx+14,w-6);x+=2){if(!ok(x,y))continue;let a=0,b=0,c=0;
       for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){const i=(y+v)*w+x+u,ix=(g[i+1]-g[i-1])/2,iy=(g[i+w]-g[i-w])/2;a+=ix*ix;b+=ix*iy;c+=iy*iy}
       const e=(a+c)/2-Math.sqrt(((a-c)/2)**2+b*b);if(e>best){best=e;bx=x;by=y}}
-    if(best>40)out.push([bx,by,best])}
-  out.sort((p,q)=>q[2]-p[2]);return out.slice(0,max).map(p=>[p[0],p[1]])}
+    if(best>4)out.push([bx,by,best])}
+  out.sort((p,q)=>q[2]-p[2]);const th=out.length?out[0][2]*.01:0;TR.featTop=out.length?Math.round(out[0][2]):0;return out.filter(p=>p[2]>=th).slice(0,max).map(p=>[p[0],p[1]])}
 function hLS(a,b){const N=new Array(64).fill(0),v=new Array(8).fill(0);
   for(let i=0;i<a.length;i++){const[x,y]=a[i],[u,w]=b[i];for(const[row,t]of[[[x,y,1,0,0,0,-u*x,-u*y],u],[[0,0,0,x,y,1,-w*x,-w*y],w]])for(let r=0;r<8;r++){v[r]+=row[r]*t;for(let c=0;c<8;c++)N[r*8+c]+=row[r]*row[c]}}
   const A=[];for(let r=0;r<8;r++)A.push(N.slice(r*8,r*8+8));const h=solve(A,v);return h?[...h,1]:null}
@@ -377,7 +378,8 @@ function moved(H){let m=0;for(const[x,y]of[[TR.pw*.25,TR.ph*.25],[TR.pw*.75,TR.p
 function trackTick(){
   if(!S.calib||S.calib.length!==4||S.calibOn||TR.mode==='off')return;
   if(TR.mode==='gyro'){if(TR.calib0&&TR.ori0&&TR.ori){const m=hRot(TR.ori0,TR.ori);if(m)S.calib=TR.calib0.map(p=>{const q=ap(m,p[0],p[1]);return[q[0],q[1]]})}return}
-  const t=vid.currentTime;if(t===TR.lastT)return;TR.lastT=t;
+  if(TR.rvfc){if(!TR.newFrame)return;TR.newFrame=false}
+  const now=performance.now();TR.fpsN=(TR.fpsN||0)+1;if(now-(TR.fpsT||0)>1000){TR.fps=TR.fpsN;TR.fpsN=0;TR.fpsT=now}
   const im=grab(),P=[im,half(im)];P.push(half(P[1]));
   const Sp=[TR.pw,0,0,0,TR.ph,0,0,0,1],Si=[1/TR.pw,0,0,0,1/TR.ph,0,0,0,1];
   const Hg=TR.oriPrev&&TR.ori?hRot(TR.oriPrev,TR.ori):null;TR.oriPrev=TR.ori&&TR.ori.slice();
@@ -393,14 +395,24 @@ function trackTick(){
   }
   if(good){const Hpi=inv(Hprev);TR.D=Hpi?mul(TR.Hk,Hpi):null;TR.fails=0;
     if(HkG){const iG=inv(HkG),iD=inv(HkD);if(iG&&iD){TR.eg=.85*(TR.eg??.02)+.15*moved(mul(TR.Hk,iG));TR.ed=.85*(TR.ed??.02)+.15*moved(mul(TR.Hk,iD));TR.gT=TR.eg<TR.ed*.8}}TR.q=Math.min(1,ratio*1.3)*Math.min(1,TR.inView/30)}
-  else{TR.Hk=Hprev;TR.D=null;TR.fails=(TR.fails||0)+1;TR.q=K?Math.max(0,.45-TR.fails*.05):1}
+  else{TR.Hk=HkG||Hprev;TR.D=null;TR.fails=(TR.fails||0)+1;TR.q=K?Math.max(0,.45-TR.fails*.05):1}
   if(K){const Hn=mul(mul(Si,TR.Hk),Sp);S.calib=K.calib.map(p=>{const q=ap(Hn,p[0],p[1]);return[q[0],q[1]]})}
+  else if(Hg)applyH(Hg);
+  TR.dbgPts=K?K.pts.map(p=>{const q=ap(TR.Hk,p[0],p[1]);return[q[0]/TR.pw,q[1]/TR.ph]}):[];
   if(!K||(good&&(TR.inView<50||K.pts.length<40||moved(TR.Hk)>.25))||TR.fails>12){
     const ok=floorMask(),f=feats(im,ok,140);
     if(f.length>=15){TR.key={P,pts:f,calib:S.calib.map(p=>p.slice())};TR.Hk=[1,0,0,0,1,0,0,0,1];TR.D=null;TR.inView=f.length;if(TR.fails>12)TR.fails=0}
   }
 }
-function drawTrackBadge(){
+function drawDiag(){
+  if(!TR.diag||S.src!=='cam')return;
+  ctx.fillStyle='#39ff88';for(const p of TR.dbgPts||[]){ctx.fillRect(R.x+p[0]*R.w-2,R.y+p[1]*R.h-2,4,4)}
+  const ms=mediaSize()||[0,0],o=TR.ori,lines=[`Vídeo ${ms[0]}×${ms[1]} · ${TR.fps||0} fotogramas/s analizados`,`Puntos del suelo: ${TR.key?TR.key.pts.length:0} · en vista ${TR.inView||0} · calidad ${(TR.q||0).toFixed(2)}`,
+    `Giroscopio: ${o?o.map(v=>v.toFixed(0)).join(' / '):'sin datos'} · ${TR.gT?'en uso':'no fiable aún'}`,`Contraste máx: ${TR.featTop||0} · fallos seguidos: ${TR.fails||0}`];
+  ctx.font='600 12px Barlow,sans-serif';const w=Math.min(cv.clientWidth-20,330),y0=46;rr(10,y0,w,lines.length*17+10,8);ctx.fillStyle='rgba(5,8,15,.8)';ctx.fill();
+  ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='top';lines.forEach((l,i)=>ctx.fillText(l,18,y0+6+i*17));
+}
+function drawTrackBadge(){drawDiag();
   if(S.src!=='cam'||S.calibOn||!S.calib||S.calib.length<4)return;
   const txt=TR.mode==='off'?'Fijo':TR.mode==='gyro'?(TR.ori?'Giroscopio':'Sin giroscopio'):TR.q>.5?'Siguiendo el suelo':TR.q>.15?'Seguimiento débil':'Seguimiento perdido',
     col=TR.mode==='off'?'#9aa7c0':TR.mode==='gyro'?(TR.ori?'#22c55e':'#f59e0b'):TR.q>.5?'#22c55e':TR.q>.15?'#f59e0b':'#ef4444';
@@ -604,7 +616,7 @@ $('bFull').addEventListener('click',()=>document.body.classList.add('full'));$('
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowLeft')go(-1);else if(e.key==='ArrowRight')go(1);else if(e.key===' '){e.preventDefault();togglePlay()}else if(e.key==='Escape')document.body.classList.remove('full')});
 
 function setTk(m){TR.mode=m;anchor();for(const[id,v]of[['tkFloor','floor'],['tkGyro','gyro'],['tkOff','off']])$(id).classList.toggle('on',TR.mode===v)}
-$('tkFloor').addEventListener('click',()=>{askMotion();setTk('floor')});$('tkGyro').addEventListener('click',()=>{askMotion();setTk('gyro')});$('tkOff').addEventListener('click',()=>setTk('off'));
+$('tkFloor').addEventListener('click',()=>{askMotion();setTk('floor')});$('tkGyro').addEventListener('click',()=>{askMotion();setTk('gyro')});$('tkOff').addEventListener('click',()=>setTk('off'));$('tkDiag').addEventListener('click',e=>{TR.diag=!TR.diag;e.currentTarget.classList.toggle('on',TR.diag)});
 $('inFov').addEventListener('input',e=>{TR.fov=+e.target.value;$('fovOut').textContent=TR.fov});
 
 /* ---------- guardar ---------- */
