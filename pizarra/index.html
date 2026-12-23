@@ -181,6 +181,20 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 .banq.over{border-color:var(--acc);background:#fff7f1}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
 .toast.on{opacity:1}
+.bm{position:fixed;inset:0;z-index:150;background:var(--navy);color:#fff;display:flex;flex-direction:column;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow:auto}
+.bm[hidden]{display:none}
+.bm .top{display:flex;align-items:center;justify-content:space-between}
+.bm .top button{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:10px;padding:8px 12px;font-size:16px;font-weight:700}
+.bm .score{font-family:"Barlow Condensed";font-size:72px;font-weight:800;text-align:center;line-height:1}
+.bm .setn{text-align:center;opacity:.85;text-transform:uppercase;letter-spacing:2px;font-weight:700}
+.bm .pl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bm .pl div{background:rgba(255,255,255,.1);border-radius:14px;padding:10px;display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;min-width:0}
+.bm .pl div span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bm .pl .chip{width:52px;height:52px;font-size:24px}
+.bm .pl em{font-style:normal;font-size:13px;opacity:.7;display:block}
+.bm .big{display:flex;gap:12px;margin-top:auto}
+.bm .big button{flex:1;font-size:24px;padding:20px 10px;border-radius:16px;border:0;font-weight:800;color:#fff}
+.bm .note{text-align:center;opacity:.8;font-size:15px}
 .tjrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .tjrow label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
 .tjps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
@@ -237,7 +251,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 <header>
   <div class="hrow">
     <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><path d="M12 2c3 3 4 7 3 11M3 9c4-1 9 0 13 4M5 19c2-4 6-7 12-7"></path></svg></div>
-    <h1>Salida al campo<small>CV Cangas de Onís · versión 12</small></h1>
+    <h1>Salida al campo<small>CV Cangas de Onís · versión 13</small></h1>
     <span class="status" id="status">Cargando…</span>
   </div>
   <nav class="tabs">
@@ -261,6 +275,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
       <button class="btn" id="bRenL">✎ Renombrar</button>
       <button class="btn danger" id="bDelL">🗑</button>
     </div>
+    <div id="bkWarn" class="warnbox" hidden></div>
     <div id="noLineup" class="empty"></div>
 
     <div class="layout" id="pistaLayout">
@@ -371,10 +386,10 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
   <!-- ======== JUGADORAS ======== -->
   <section class="view" id="v-jugadoras">
     <div class="sharebox">
-      <h3>Pasar datos a otro móvil</h3>
-      <p class="muted" style="margin:0 0 10px">Los datos solo se guardan en este móvil. Para pasárselos a otro entrenador, expórtalos y mándale el archivo por WhatsApp; él lo abre aquí con «Importar archivo».</p>
+      <h3>Copia de seguridad</h3>
+      <p class="muted" style="margin:0 0 10px">Todo se guarda solo en este móvil. Guarda una copia de vez en cuando (en iCloud o donde quieras): lleva jugadoras, alineaciones, partidos y fotos. Si algo se pierde, la recuperas con «Importar archivo». <span id="lastBk"></span></p>
       <div class="bar" style="margin:0">
-        <button class="btn pri" id="bShare">📤 Exportar / enviar</button>
+        <button class="btn pri" id="bShare">📤 Guardar copia</button>
         <label class="btn" for="fImport">📥 Importar archivo</label>
         <input type="file" id="fImport" accept=".json,application/json,text/plain" hidden>
       </div>
@@ -431,6 +446,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 
 <dialog id="dlg"><div class="dh"><h2 id="dTitle"></h2><button class="icon" id="dClose">✕</button></div><div class="db" id="dBody"></div><div class="df" id="dFoot"></div></dialog>
 <div class="toast" id="toast"></div>
+<div id="bm" class="bm" hidden></div>
 
 <script>
 (function(){
@@ -493,6 +509,7 @@ function persist(){
   try{ localStorage.setItem(LS, JSON.stringify(S)); setStatus('Guardado ✓'); }
   catch(e){ setStatus('No se pudo guardar'); toast('No se pudo guardar en este móvil'); }
   saveUI();
+  try{ bkWarn(); }catch(e){}
 }
 
 // ---------- utilidades ----------
@@ -539,7 +556,13 @@ function askText(title, label, value, fn, extraHtml){
 
 // ---------- pestañas ----------
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ ui.tab=b.dataset.tab; saveUI(); renderTabs(); });
+function tabVis(){
+  const mini = !!ui.team && defFormat(ui.team) < 6;
+  document.querySelectorAll('.tabs button').forEach(b=>{ if(b.dataset.tab==='conv'||b.dataset.tab==='rival') b.hidden = mini; });
+  if(mini && (ui.tab==='conv'||ui.tab==='rival')){ ui.tab='pista'; }
+}
 function renderTabs(){
+  tabVis();
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===ui.tab));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on', v.id==='v-'+ui.tab));
   if(ui.tab==='pista') renderPista(); else if(ui.tab==='conv') renderConv(); else if(ui.tab==='rival') renderRival(); else renderPlayers();
@@ -571,9 +594,11 @@ function renderPista(){
   $('selLineup').innerHTML = ls.length ? ls.map(l=>`<option value="${l.id}" ${L&&l.id===L.id?'selected':''}>${esc(l.name)}${!ui.team&&l.team?' · '+esc(l.team):''}</option>`).join('') : `<option>—</option>`;
   ['bDupL','bRenL','bDelL'].forEach(id=>$(id).disabled=!L);
   $('selLineup').disabled = !L;
+  tabVis(); bkWarn();
   renderTJ();
 
   const has = !!L;
+  { const card=$('tjCard'), mini = !!ui.team && defFormat(ui.team)<6; card.style.order = ''; }
   $('noLineup').style.display = has ? 'none' : 'block';
   $('pistaLayout').style.display = has ? '' : 'none';
   if(!has){
@@ -901,19 +926,30 @@ $('bBulk').onclick = ()=>{
 
 // ---------- pasar datos entre móviles ----------
 const fullData = ()=>({app:'salida-al-campo', v:1, players:S.players, lineups:S.lineups, convs:S.convs||[], rivals:S.rivals||[], matches:S.matches||[], tj:S.tj||{}});
+const LSB = 'cvcdo-salida-copia';
+const lastBk = ()=>{ try{ return +localStorage.getItem(LSB)||0; }catch(e){ return 0; } };
+const markBk = ()=>{ try{ localStorage.setItem(LSB, String(Date.now())); }catch(e){} bkWarn(); };
+function bkWarn(){
+  const el = $('bkWarn'); if(!el) return; const t = lastBk(), days = t ? Math.floor((Date.now()-t)/864e5) : null;
+  const lb = $('lastBk'); if(lb) lb.textContent = t ? `Última copia: hace ${days===0?'menos de un día':days+(days===1?' día':' días')}.` : 'Aún no has guardado ninguna copia.';
+  const need = S.players.length && (S.matches||[]).length && (!t || days>=7);
+  el.hidden = !need;
+  if(need) el.innerHTML = `${t?`Hace ${days} días que no guardas copia`:'Aún no has guardado ninguna copia'} y tienes partidos registrados. <button class="btn" id="bBkNow" style="padding:5px 10px;font-size:13px;margin-left:4px">📤 Guardar copia</button>`;
+  const bn = $('bBkNow'); if(bn) bn.onclick = ()=>$('bShare').click();
+}
 $('bShare').onclick = async ()=>{
   if(!S.players.length){ toast('No hay datos que exportar'); return; }
-  const txt = JSON.stringify(fullData());
-  const name = 'salida-al-campo-'+new Date().toISOString().slice(0,10)+'.json';
+  const txt = JSON.stringify(Object.assign(fullData(), {fotos: FOTOS}));
+  const name = 'salida-al-campo-copia-'+new Date().toISOString().slice(0,10)+'.json';
   let file = null;
   try{ file = new File([txt], name, {type:'application/json'}); }catch(e){}
   try{
-    if(file && navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'Salida al campo'}); return; }
+    if(file && navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'Salida al campo'}); markBk(); toast('Copia guardada'); return; }
   }catch(e){ if(e && e.name==='AbortError') return; }
   const blob = file || new Blob([txt], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  toast('Archivo descargado: mándalo por WhatsApp');
+  markBk(); toast('Copia descargada');
 };
 function importData(t){
   let d; try{ d = JSON.parse(t); }catch(e){ toast('Eso no es una copia válida'); return; }
@@ -924,6 +960,7 @@ function importData(t){
     : `Se cargarán ${players.length} jugadoras y ${(d.lineups||[]).length} alineaciones${d.convs?', '+d.convs.length+' convocatorias':''}.`;
   confirmDlg('Importar datos', msg, 'Importar', ()=>{
     S.players = players; S.lineups = d.lineups||[]; S.convs = d.convs||[]; S.rivals = d.rivals||[]; S.matches = d.matches||[]; S.tj = d.tj||{};
+    if(d.fotos && typeof d.fotos==='object'){ FOTOS = d.fotos; saveFotos(); }
     ui.lineupId=null; ui.off=0; ui.convId=null; ui.rivalId=null; ui.team=''; ui.tab='pista';
     $('importText').value=''; persist(); renderTabs(); toast('Datos importados');
   });
@@ -1340,6 +1377,7 @@ function liveHtml(team, cfg, present, N){
   const sb = 'padding:6px 10px;font-size:13px';
   let h = `<div class="tjrow"><label class="muted">Formato</label><select data-tj="fmt"><option value="mejor" ${st.fmt==='mejor'?'selected':''}>Al mejor de ${cfg.sets} (gana quien llega a ${st.need})</option><option value="todos" ${st.fmt==='todos'?'selected':''}>Se juegan los ${cfg.sets} sets</option></select></div>`;
   h += `<div class="tjrow"><label class="muted">Plazas libres</label><div class="seg" id="tjFree"><button data-v="mejores" class="${cfg.free!=='minutos'?'on':''}">Con las mejores</button><button data-v="minutos" class="${cfg.free==='minutos'?'on':''}">Dar minutos</button></div></div>`;
+  h += `<button class="btn dark" data-bm="1" style="margin-bottom:10px">⛶ Modo banquillo (pantalla grande)</button>`;
   h += `<div class="warnbox" style="background:#eef6ff;border-color:#b6d4f5">Marcador: <b>${st.W} – ${st.Lo}</b>${st.done?' · partido terminado':''}. Las que aún no han jugado entran a tiempo antes de que el partido pueda acabar; el resto de plazas, según elijas arriba.</div>`;
   lv.sets.forEach((x,i)=>{
     const res = x.res==='W' ? '<span class="best" style="font-size:13px;padding:2px 8px">✓ Ganado</span>' : x.res==='L' ? '<span class="best" style="background:#c62828;font-size:13px;padding:2px 8px">✗ Perdido</span>' : '';
@@ -1376,6 +1414,7 @@ $('tjBody').addEventListener('click', e=>{
   const b = e.target.closest('button'); if(!b) return;
   const team = ui.team, cfg = S.tj[team]; if(!cfg || cfg.mode!=='directo') return;
   const st = liveState(cfg), lv = st.lv, N = defFormat(team);
+  if(b.dataset.bm){ openBM(); return; }
   if(b.closest('#tjFree')){ cfg.free = b.dataset.v; }
   else if(b.dataset.res){ const [i,r] = b.dataset.res.split(':'); lv.sets[+i].res = r || null; if(r===''||!r){ lv.sets = lv.sets.slice(0, +i+1); } }
   else if(b.dataset.play && LIVE_NEXT){ lv.sets.push({ids:LIVE_NEXT.slice(), res:null}); }
@@ -1386,6 +1425,35 @@ $('tjBody').addEventListener('click', e=>{
   else return;
   persist(); renderTJ();
 });
+
+// ---------- modo banquillo: pantalla grande para el partido ----------
+function openBM(){ $('bm').hidden = false; renderBM(); }
+function closeBM(){ $('bm').hidden = true; renderTJ(); }
+function bmPresent(team, cfg){ return S.players.filter(p=>inTeam(p,team) && !(cfg.absent||[]).includes(p.id)); }
+function bmPlayers(ids){ return `<div class="pl">${ids.map((id,k)=>{ const p=P(id); return p?`<div>${chip(p)}<span>${esc(shortName(p.name))}<em>${k===0?'saca 1ª':'saca '+(k+1)+'ª'}</em></span></div>`:''; }).join('')}</div>`; }
+function renderBM(){
+  const team = ui.team, cfg = S.tj[team]; if(!cfg){ closeBM(); return; }
+  SEASON_TEAM = team; SRVW = cfg.srvw===undefined ? 0.5 : cfg.srvw;
+  const st = liveState(cfg), lv = st.lv, N = defFormat(team), last = lv.sets[lv.sets.length-1];
+  let h = `<div class="top"><b>${esc(team)}</b><button id="bmX">✕ Cerrar</button></div><div class="score">${st.W} – ${st.Lo}</div>`;
+  if(st.done){
+    h += `<div class="setn">Partido terminado</div><div class="big"><button id="bmReg" style="background:#16a05a">✅ Registrar partido</button></div>`;
+  } else if(last && !last.res){
+    h += `<div class="setn">Set ${lv.sets.length} en juego</div>${bmPlayers(last.ids)}<div class="big"><button data-r="W" style="background:#16a05a">Ganado</button><button data-r="L" style="background:#c62828">Perdido</button></div>`;
+  } else {
+    const nx = nextSet(bmPresent(team,cfg), N, st.g, cfg, lv);
+    if(nx.err) h += `<div class="note">${nx.err}</div>`;
+    else { BM_NEXT = nx.ids;
+      h += `<div class="setn">Siguiente: set ${lv.sets.length+1}</div>${bmPlayers(nx.ids)}<div class="note">${nx.pending?`Faltan ${nx.pending} por jugar`+(nx.forced?` · ${nx.forced} entran sí o sí`:''):'Ya han jugado todas'}</div><div class="big"><button id="bmPlay" style="background:var(--acc)">▶ Empezar set ${lv.sets.length+1}</button></div>`; }
+  }
+  $('bm').innerHTML = h;
+  $('bmX').onclick = closeBM;
+  $('bm').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{ last.res = b.dataset.r; persist(); renderBM(); });
+  if($('bmPlay')) $('bmPlay').onclick = ()=>{ lv.sets.push({ids:BM_NEXT.slice(), res:null}); persist(); renderBM(); };
+  if($('bmReg')) $('bmReg').onclick = ()=>{ const sets = lv.sets.map(x=>x.ids.slice()), marc = `${st.W}-${st.Lo}`;
+    askText('Registrar partido','Rival o nombre del partido','', v=>{ S.matches.push({id:uid(), team, name:`${v} (${marc})`, date:new Date().toLocaleDateString('es-ES'), sets}); cfg.live={sets:[]}; persist(); closeBM(); toast('Partido registrado'); }); };
+}
+let BM_NEXT = null;
 $('tjBody').addEventListener('change', e=>{
   const t = e.target, k = t.dataset.tj; if(!k) return;
   const cfg = S.tj[ui.team]; if(!cfg) return;
